@@ -130,6 +130,15 @@ enum InquiryType {
   sample
   quote
   general
+  wholesale
+}
+
+enum WholesaleBusinessType {
+  cafe
+  hotel_restaurant @map("hotel-restaurant")
+  office
+  shop
+  other
 }
 
 enum RoasterType {
@@ -441,6 +450,10 @@ model Order {
   deliveryArea       String
   deliveryDirections String?
   giftMessage        String?
+  // "This is a business purchase" at checkout
+  businessName       String?
+  businessTin        String?
+  invoiceRequested   Boolean        @default(false)
   subscriptionId     String?
   subscription       Subscription?  @relation("RenewalOrders", fields: [subscriptionId], references: [id])
 
@@ -559,6 +572,10 @@ model Inquiry {
   country     String
   roasterType RoasterType?
   volumeBags  Int?
+  // wholesale applications (cafés, hotels, offices buying roasted coffee in bulk)
+  businessType WholesaleBusinessType?
+  monthlyKg    Int?
+  location     String?
   message     String?
   stage       InquiryStage @default(NEW)
 

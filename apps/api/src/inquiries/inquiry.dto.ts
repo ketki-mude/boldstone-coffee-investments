@@ -13,10 +13,11 @@ import {
   MaxLength,
   Min,
 } from 'class-validator';
-import type { InquiryRequest, InquiryType } from '@boldstone/shared';
+import type { InquiryRequest, InquiryType, WholesaleBusinessType } from '@boldstone/shared';
 
-export const INQUIRY_TYPES: InquiryType[] = ['sample', 'quote', 'general'];
+export const INQUIRY_TYPES: InquiryType[] = ['sample', 'quote', 'general', 'wholesale'];
 export const ROASTER_TYPES = ['specialty-roaster', 'commercial-roaster', 'importer', 'other'] as const;
+export const WHOLESALE_BUSINESS_TYPES: WholesaleBusinessType[] = ['cafe', 'hotel-restaurant', 'office', 'shop', 'other'];
 
 export class InquiryDto implements InquiryRequest {
   @ApiProperty({ enum: INQUIRY_TYPES })
@@ -66,6 +67,24 @@ export class InquiryDto implements InquiryRequest {
   @Min(1)
   @Max(10000)
   volumeBags?: number;
+
+  @ApiPropertyOptional({ enum: WHOLESALE_BUSINESS_TYPES, description: 'Wholesale applications' })
+  @IsOptional()
+  @IsIn(WHOLESALE_BUSINESS_TYPES)
+  businessType?: WholesaleBusinessType;
+
+  @ApiPropertyOptional({ description: 'Wholesale applications: roasted coffee per month, kg', minimum: 1 })
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(100000)
+  monthlyKg?: number;
+
+  @ApiPropertyOptional({ example: 'Fort Portal', description: 'Wholesale applications: town or district' })
+  @IsOptional()
+  @IsString()
+  @Length(2, 80)
+  location?: string;
 
   @ApiPropertyOptional()
   @IsOptional()

@@ -9,6 +9,7 @@ import {
   deliveryZones,
   formatMoney,
   type CartLine,
+  type BusinessPurchase,
   type DeliveryZoneId,
   type OrderConfirmation as Order,
 } from '@boldstone/shared';
@@ -21,6 +22,7 @@ interface Stored {
   lines: CartLine[];
   customer: { fullName: string; email: string; phone: string };
   zone: DeliveryZoneId;
+  business?: BusinessPurchase;
 }
 
 const STAGES = [
@@ -136,7 +138,13 @@ export function OrderConfirmation({ orderNumber }: { orderNumber: string }) {
           <IconChat size={18} /> Questions? WhatsApp us
         </a>
       </div>
-      {data?.customer.email && <p className="mt-6 text-sm text-ink-3">A receipt is on its way to {data.customer.email}.</p>}
+      {data?.customer.email && (
+        <p className="mt-6 text-sm text-ink-3">
+          {data.business?.invoice
+            ? `A tax invoice for ${data.business.companyName} is on its way to ${data.customer.email}.`
+            : `A receipt is on its way to ${data.customer.email}.`}
+        </p>
+      )}
     </div>
   );
 }

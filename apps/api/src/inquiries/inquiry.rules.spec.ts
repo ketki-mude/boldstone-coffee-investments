@@ -22,6 +22,13 @@ describe('inquiry rules', () => {
     expect(checkInquiry('general', ['BSL-26-RWZ-01'], lots)).toEqual([]);
   });
 
+  it('wholesale applications need a phone and business type, and no lot codes', () => {
+    expect(checkInquiry('wholesale', [], lots, { phone: '+256 772 000 000', businessType: 'cafe' })).toEqual([]);
+    const problems = checkInquiry('wholesale', ['BSL-26-KYE-01'], lots, {});
+    expect(problems.map((p) => p.message).join(' ')).toMatch(/lot codes.*phone.*business/s);
+    expect(problems.every((p) => p.kind === 'invalid')).toBe(true);
+  });
+
   it('de-duplicates codes', () => {
     expect(normaliseLotCodes([' bsl-26-kye-01', 'BSL-26-KYE-01', ''])).toEqual(['BSL-26-KYE-01']);
   });

@@ -10,15 +10,20 @@ import {
 } from '@boldstone/shared';
 import { useCart } from '@/lib/cart';
 import { cn, weight } from '@/lib/format';
-import { IconClose, IconMinus, IconPlus, IconTruck } from './icons';
+import { IconArrowRight, IconClose, IconMinus, IconPlus, IconTruck } from './icons';
 import { ProductBag } from './product-bag';
 import { buttonClass } from './ui';
+
+const WHOLESALE_FROM_KG = 5;
 
 export function CartDrawer() {
   const { isOpen, close, lines, totals, setQuantity, remove, lastAdded } = useCart();
   const panelRef = useRef<HTMLDivElement>(null);
   const t = totals();
   const progress = Math.min(1, 1 - t.freeDeliveryRemaining.amount / FREE_DELIVERY_THRESHOLD.amount);
+  // A bag this heavy is usually a café or an office — point them to wholesale prices instead.
+  const kilos = t.lines.reduce((g, l) => g + l.variant.weightGrams * l.line.quantity, 0) / 1000;
+  const looksWholesale = kilos >= WHOLESALE_FROM_KG;
 
   useEffect(() => {
     if (!isOpen) return;
@@ -148,6 +153,20 @@ export function CartDrawer() {
           )}
         </div>
 
+        {looksWholesale && (
+          <Link
+            href="/wholesale"
+            onClick={close}
+            className="group mx-5 mb-4 flex items-center gap-3 rounded-[3px] border border-leaf/40 bg-leaf-3/50 px-4 py-3 text-sm"
+          >
+            <span className="flex-1">
+              <span className="block font-medium text-ink">Buying {kilos.toLocaleString('en-US')} kg for a café, hotel or office?</span>
+              <span className="text-ink-2">Get wholesale prices from {WHOLESALE_FROM_KG} kg a month.</span>
+            </span>
+            <IconArrowRight size={17} className="shrink-0 text-leaf transition-transform group-hover:translate-x-0.5" />
+          </Link>
+        )}
+
         {lines.length > 0 && (
           <div className="border-t border-line bg-paper-2/60 px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-4">
             <dl className="space-y-1.5 text-sm">
@@ -169,7 +188,7 @@ export function CartDrawer() {
             <Link href="/checkout" onClick={close} className={buttonClass('primary', 'lg', 'mt-4 w-full')}>
               Checkout · {formatMoney({ ...t.subtotal, amount: t.subtotal.amount - t.discount.amount })}
             </Link>
-            <p className="mt-3 text-center text-xs text-ink-3">Pay with MTN MoMo, Airtel Money, card or on delivery</p>
+            <p className="mt-3 text-center text-xs text-ink-3">No account needed · Pay with MTN MoMo, Airtel Money or on delivery</p>
           </div>
         )}
       </div>

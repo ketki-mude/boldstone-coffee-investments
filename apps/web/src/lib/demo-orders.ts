@@ -86,12 +86,17 @@ export function demoInquiry(body: InquiryRequest): InquiryConfirmation {
   if (!body?.company?.trim() || !body.contactName?.trim()) throw new CheckoutError('Please tell us your name and company.');
   if (!/^\S+@\S+\.\S+$/.test(body.email ?? '')) throw new CheckoutError('Please enter a valid email address.');
   if (!body.country?.trim()) throw new CheckoutError('Please tell us which country you’re in.');
+  if (body.type === 'wholesale' && (!body.phone?.trim() || !body.businessType)) {
+    throw new CheckoutError('Please add a phone number and tell us what kind of business you run.');
+  }
   return {
     reference: stamp('INQ'),
     receivedAt: new Date().toISOString(),
     nextStep:
-      body.type === 'sample'
-        ? 'Our coffee team will confirm the samples and courier details within 2 working days.'
-        : 'Our coffee team will reply with pricing and availability within 2 working days.',
+      body.type === 'wholesale'
+        ? 'We’ll call you within 2 working days to set up your wholesale account and prices.'
+        : body.type === 'sample'
+          ? 'Our coffee team will confirm the samples and courier details within 2 working days.'
+          : 'Our coffee team will reply with pricing and availability within 2 working days.',
   };
 }

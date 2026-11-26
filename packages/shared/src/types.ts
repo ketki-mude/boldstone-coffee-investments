@@ -251,6 +251,16 @@ export interface CheckoutRequest {
   };
   payment: PaymentMethod;
   giftMessage?: string;
+  /** Set when the buyer ticks “This is a business purchase”. */
+  business?: BusinessPurchase;
+}
+
+export interface BusinessPurchase {
+  companyName: string;
+  /** Uganda Revenue Authority Taxpayer Identification Number. */
+  tin?: string;
+  /** Buyer needs a tax invoice for their books. */
+  invoice: boolean;
 }
 
 export type OrderStatus =
@@ -281,7 +291,10 @@ export interface OrderConfirmation {
 
 /* ─────────────────────────── B2B inquiries ─────────────────────────── */
 
-export type InquiryType = 'sample' | 'quote' | 'general';
+export type InquiryType = 'sample' | 'quote' | 'general' | 'wholesale';
+
+/** Who applies for a wholesale (roasted coffee in bulk) account. */
+export type WholesaleBusinessType = 'cafe' | 'hotel-restaurant' | 'office' | 'shop' | 'other';
 
 export interface InquiryRequest {
   type: InquiryType;
@@ -294,6 +307,12 @@ export interface InquiryRequest {
   roasterType?: 'specialty-roaster' | 'commercial-roaster' | 'importer' | 'other';
   /** Bags of 60 kg the buyer is interested in. */
   volumeBags?: number;
+  /** Wholesale applications only. */
+  businessType?: WholesaleBusinessType;
+  /** Wholesale applications only: roasted coffee per month, in kg. */
+  monthlyKg?: number;
+  /** Wholesale applications only: town or district for delivery. */
+  location?: string;
   message?: string;
 }
 

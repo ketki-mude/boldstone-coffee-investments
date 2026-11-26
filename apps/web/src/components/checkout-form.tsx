@@ -47,7 +47,7 @@ const PAYMENTS: { id: PaymentMethod; detail: string; available: boolean }[] = [
   { id: 'mtn-momo', detail: 'We send a payment request to your phone', available: true },
   { id: 'airtel-money', detail: 'We send a payment request to your phone', available: true },
   { id: 'cash-on-delivery', detail: 'Cash or mobile money when it arrives', available: true },
-  { id: 'card', detail: 'Coming soon', available: false },
+  // Card payments switch on once the payment gateway is live (after company registration).
 ];
 
 function Field({
@@ -92,8 +92,10 @@ export function CheckoutForm() {
   const { lines, totals, clear } = useCart();
   const [zone, setZone] = useState<DeliveryZoneId>('kampala');
   const [payment, setPayment] = useState<PaymentMethod>('mtn-momo');
-  const [form, setForm] = useState({ fullName: '', email: '', phone: '', district: '', area: '', directions: '', gift: '' });
+  const [form, setForm] = useState({ fullName: '', email: '', phone: '', district: '', area: '', directions: '', gift: '', company: '', tin: '' });
   const [showGift, setShowGift] = useState(false);
+  const [isBusiness, setIsBusiness] = useState(false);
+  const [wantsInvoice, setWantsInvoice] = useState(true);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [submitting, setSubmitting] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
@@ -123,6 +125,8 @@ export function CheckoutForm() {
     if (form.phone.replace(/\D/g, '').length < 9) e.phone = 'Please enter a valid phone number';
     if (zone !== 'pickup' && !form.district.trim()) e.district = 'Please enter your district or town';
     if (zone !== 'pickup' && !form.area.trim()) e.area = 'Please enter your area or street';
+    if (isBusiness && form.company.trim().length < 2) e.company = 'Please enter your business name';
+    if (isBusiness && form.tin.trim() && !/^[0-9]{10}$/.test(form.tin.replace(/\s/g, ''))) e.tin = 'A TIN is the 10-digit number on your URA certificate';
     setErrors(e);
     return Object.keys(e).length === 0;
   };
@@ -141,6 +145,9 @@ export function CheckoutForm() {
       delivery: { zone, district: form.district.trim(), area: form.area.trim(), directions: form.directions.trim() || undefined },
       payment,
       giftMessage: showGift && form.gift.trim() ? form.gift.trim() : undefined,
+      business: isBusiness
+        ? { companyName: form.company.trim(), tin: form.tin.replace(/\s/g, '') || undefined, invoice: wantsInvoice }
+        : undefined,
     };
     try {
       const res = await fetch('/api/checkout', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
@@ -148,7 +155,7 @@ export function CheckoutForm() {
       if (!res.ok) throw new Error(data?.message ?? 'Something went wrong. Please try again.');
       const order = data as OrderConfirmation;
       try {
-        sessionStorage.setItem('boldstone.lastOrder', JSON.stringify({ order, lines, customer: body.customer, zone }));
+        sessionStorage.setItem('boldstone.lastOrder', JSON.stringify({ order, lines, customer: body.customer, zone, business: body.business }));
       } catch {
         /* ignore */
       }
@@ -227,6 +234,14 @@ export function CheckoutForm() {
       </div>
 
       <div className="space-y-12 lg:col-span-7">
+        <p className="flex items-start gap-2.5 rounded-[3px] bg-leaf-3/50 px-4 py-3 text-sm text-ink-2">
+          <IconCheck size={17} className="mt-0.5 shrink-0 text-leaf" />
+          <span>
+            <strong className="font-medium text-ink">No account needed.</strong> Check out as a guest — we only ask for what we need to deliver
+            your coffee.
+          </span>
+        </p>
+
         <section className="space-y-5">
           <StepTitle n={1} title="Your details" />
           <Field label="Full name" error={errors.fullName}>
@@ -256,6 +271,61 @@ export function CheckoutForm() {
                 data-error={!!errors.email}
               />
             </Field>
+          </div>
+
+          {/* Business purchase: off by default, so home buyers never see these fields */}
+          <div className="rounded-[3px] border border-line-2">
+            <label className="flex cursor-pointer items-start gap-3 px-4 py-3.5">
+              <input
+                type="checkbox"
+                checked={isBusiness}
+                onChange={(e) => setIsBusiness(e.target.checked)}
+                className="mt-0.5 size-[1.15rem] shrink-0 accent-ink"
+              />
+              <span>
+                <span className="block font-medium">This is a business purchase</span>
+                <span className="block text-sm text-ink-3">Add your business name and get a tax invoice.</span>
+              </span>
+            </label>
+            {isBusiness && (
+              <div className="grid gap-5 border-t border-line px-4 pb-4 pt-4 sm:grid-cols-2">
+                <Field label="Business name" error={errors.company} className="sm:col-span-2">
+                  <input
+                    className={INPUT}
+                    value={form.company}
+                    onChange={set('company')}
+                    autoComplete="organization"
+                    data-error={!!errors.company}
+                  />
+                </Field>
+                <Field label="TIN" hint="Optional · 10 digits" error={errors.tin}>
+                  <input
+                    className={INPUT}
+                    value={form.tin}
+                    onChange={set('tin')}
+                    inputMode="numeric"
+                    placeholder="e.g. 1000123456"
+                    data-error={!!errors.tin}
+                  />
+                </Field>
+                <label className="flex items-center gap-3 self-end pb-3 text-sm sm:pb-3.5">
+                  <input
+                    type="checkbox"
+                    checked={wantsInvoice}
+                    onChange={(e) => setWantsInvoice(e.target.checked)}
+                    className="size-[1.1rem] accent-ink"
+                  />
+                  Email me a tax invoice
+                </label>
+                <p className="text-sm text-ink-3 sm:col-span-2">
+                  Buying every month?{' '}
+                  <Link href="/wholesale" className="font-medium text-ink underline underline-offset-2">
+                    Apply for wholesale prices
+                  </Link>
+                  .
+                </p>
+              </div>
+            )}
           </div>
         </section>
 

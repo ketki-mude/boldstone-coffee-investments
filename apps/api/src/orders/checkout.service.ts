@@ -147,6 +147,9 @@ export class CheckoutService {
             deliveryArea: request.delivery.area.trim(),
             deliveryDirections: request.delivery.directions?.trim() || null,
             giftMessage: request.giftMessage?.trim() || null,
+            businessName: request.business?.companyName.trim() || null,
+            businessTin: request.business?.tin?.trim() || null,
+            invoiceRequested: request.business?.invoice ?? false,
             lines: {
               create: totals.lines.map((pl) => ({
                 variantId: variantIdBySku.get(pl.variant.sku)!,
@@ -219,6 +222,7 @@ export class CheckoutService {
               orderNumber,
               total: totals.total.amount,
               currency: totals.total.currency,
+              business: request.business ? { name: request.business.companyName, invoice: request.business.invoice } : undefined,
               lines: totals.lines.map((pl) => ({ sku: pl.variant.sku, qty: pl.line.quantity, purchase: pl.line.purchase })),
             },
           },

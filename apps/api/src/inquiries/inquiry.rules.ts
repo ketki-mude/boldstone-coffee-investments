@@ -6,9 +6,22 @@ export interface InquiryProblem {
   message: string;
 }
 
-export function checkInquiry(type: InquiryType, requestedCodes: string[], found: GreenLot[]): InquiryProblem[] {
+export function checkInquiry(
+  type: InquiryType,
+  requestedCodes: string[],
+  found: GreenLot[],
+  extra: { phone?: string; businessType?: string } = {},
+): InquiryProblem[] {
   const problems: InquiryProblem[] = [];
   const codes = [...new Set(requestedCodes.map((c) => c.trim().toUpperCase()))];
+
+  if (type === 'wholesale') {
+    // Wholesale is for roasted coffee in bulk — no green lots, and we call applicants back.
+    if (codes.length) problems.push({ kind: 'invalid', message: 'Wholesale applications are for roasted coffee — remove the lot codes.' });
+    if (!extra.phone?.trim()) problems.push({ kind: 'invalid', message: 'Add a phone number so we can call you about your account.' });
+    if (!extra.businessType) problems.push({ kind: 'invalid', message: 'Tell us what kind of business you run.' });
+    return problems;
+  }
 
   if ((type === 'sample' || type === 'quote') && codes.length === 0) {
     problems.push({ kind: 'invalid', message: `Pick at least one lot to request a ${type}.` });
@@ -42,5 +55,7 @@ export function nextStepFor(type: InquiryType): string {
       return 'Our coffee team will send you a quote within 2 working days.';
     case 'general':
       return 'Thanks — someone from our coffee team will reply within 2 working days.';
+    case 'wholesale':
+      return 'We’ll call you within 2 working days to set up your wholesale account and prices.';
   }
 }

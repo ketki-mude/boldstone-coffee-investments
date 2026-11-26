@@ -4,6 +4,7 @@ import {
   ArrayMaxSize,
   ArrayMinSize,
   IsArray,
+  IsBoolean,
   IsEmail,
   IsIn,
   IsInt,
@@ -18,6 +19,7 @@ import {
   ValidateNested,
 } from 'class-validator';
 import type {
+  BusinessPurchase,
   CartLine,
   CheckoutRequest,
   DeliveryZoneId,
@@ -108,6 +110,22 @@ export class CheckoutDeliveryDto {
   directions?: string;
 }
 
+export class CheckoutBusinessDto implements BusinessPurchase {
+  @ApiProperty({ example: 'Mountains of the Moon Café' })
+  @IsString()
+  @Length(2, 120)
+  companyName: string;
+
+  @ApiPropertyOptional({ example: '1000123456', description: 'URA TIN (10 digits)' })
+  @IsOptional()
+  @Matches(/^[0-9]{10}$/, { message: 'TIN must be the 10-digit number on your URA certificate' })
+  tin?: string;
+
+  @ApiProperty({ description: 'Buyer needs a tax invoice' })
+  @IsBoolean()
+  invoice: boolean;
+}
+
 export class CheckoutDto implements CheckoutRequest {
   @ApiProperty({ type: [CartLineDto] })
   @IsArray()
@@ -136,4 +154,10 @@ export class CheckoutDto implements CheckoutRequest {
   @IsString()
   @MaxLength(300)
   giftMessage?: string;
+
+  @ApiPropertyOptional({ type: CheckoutBusinessDto, description: 'Present when “This is a business purchase” is ticked' })
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => CheckoutBusinessDto)
+  business?: CheckoutBusinessDto;
 }

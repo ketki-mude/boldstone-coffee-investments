@@ -10,25 +10,22 @@ const COLUMNS = [
     links: [
       { href: '/shop', label: 'All coffee' },
       { href: '/subscriptions', label: 'Subscriptions' },
-      { href: '/shop?brew=espresso', label: 'For espresso' },
-      { href: '/shop?brew=french-press', label: 'For French press' },
+      { href: '/trace', label: 'Trace a bag' },
     ],
   },
   {
-    title: 'For roasters',
+    title: 'For business',
     links: [
+      { href: '/wholesale', label: 'Wholesale for cafés & offices' },
       { href: '/green-coffee', label: 'Green coffee lots' },
       { href: '/green-coffee#how-it-works', label: 'How buying works' },
-      { href: '/green-coffee?status=available', label: 'Available now' },
-      { href: '/origins', label: 'Farm data & EUDR' },
     ],
   },
   {
     title: 'Boldstone',
     links: [
       { href: '/about', label: 'Our story' },
-      { href: '/origins', label: 'Origins' },
-      { href: '/trace', label: 'Trace a bag' },
+      { href: '/origins', label: 'Farms & origins' },
       { href: '/contact', label: 'Contact' },
     ],
   },
@@ -39,9 +36,8 @@ export function SiteFooter() {
     <footer className="grain overflow-hidden bg-forest text-paper">
       <div className="container-x grid gap-12 border-b border-paper/12 py-16 lg:grid-cols-[1.2fr_1fr] lg:py-20">
         <div>
-          <p className="eyebrow text-paper/55">Field notes from Fort Portal</p>
-          <p className="mt-4 max-w-lg font-display text-[1.9rem] leading-[1.12] sm:text-[2.3rem]">
-            Harvest updates, new lots and brewing tips. Once a month, never more.
+          <p className="max-w-lg font-display text-[1.6rem] leading-[1.15] sm:text-[1.9rem]">
+            New coffees and harvest news, once a month.
           </p>
           <div className="mt-8">
             <NewsletterForm />
@@ -65,7 +61,7 @@ export function SiteFooter() {
         </div>
       </div>
 
-      <div className="container-x grid gap-10 py-12 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="container-x grid grid-cols-2 gap-x-6 gap-y-8 py-12 lg:grid-cols-4">
         <div>
           <p className="eyebrow text-paper/55">Visit</p>
           <p className="mt-3 text-paper/85">{company.office}</p>

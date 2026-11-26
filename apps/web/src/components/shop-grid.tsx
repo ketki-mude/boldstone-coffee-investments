@@ -78,7 +78,7 @@ export function ShopGrid({ products, initialBrew }: { products: Product[]; initi
       </p>
 
       {filtered.length > 0 ? (
-        <div className="mt-6 grid grid-cols-1 gap-x-5 gap-y-12 xs:grid-cols-2 lg:grid-cols-4">
+        <div className="mt-6 grid grid-cols-2 gap-x-4 gap-y-10 lg:grid-cols-4 lg:gap-x-6">
           {filtered.map((p, i) => (
             <ProductCard key={p.slug} product={p} priority={i < 4} />
           ))}

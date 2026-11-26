@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { company } from '@boldstone/shared';
 import { Photo } from '@/components/photo';
-import { LinkButton } from '@/components/ui';
+import { LinkButton, TextLink } from '@/components/ui';
 
 export const metadata: Metadata = {
   title: 'Our story',
@@ -28,6 +28,7 @@ export default function AboutPage() {
               resources to farm it. That became Boldstone.
             </p>
             <p className="font-display text-2xl leading-snug text-ink">“{company.mission}”</p>
+            <TextLink href="/origins">Meet the farms</TextLink>
           </div>
         </div>
       </section>

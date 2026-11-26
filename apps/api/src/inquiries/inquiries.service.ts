@@ -2,7 +2,7 @@ import { BadRequestException, ConflictException, Injectable } from '@nestjs/comm
 import type { InquiryConfirmation, InquiryRequest } from '@boldstone/shared';
 import { buyerActor } from '../common/actor.js';
 import { toDb } from '../common/enum-map.js';
-import type { RoasterType } from '../generated/prisma/enums.js';
+import type { RoasterType, WholesaleBusinessType } from '../generated/prisma/enums.js';
 import { nextNumber } from '../common/numbering.js';
 import { AuditService } from '../audit/audit.service.js';
 import { LotsService } from '../lots/lots.service.js';
@@ -25,7 +25,7 @@ export class InquiriesService {
     const codes = normaliseLotCodes(request.lotCodes);
     const found = await this.lots.findMany(codes);
 
-    const problems = checkInquiry(request.type, codes, found);
+    const problems = checkInquiry(request.type, codes, found, { phone: request.phone, businessType: request.businessType });
     const invalid = problems.filter((p) => p.kind === 'invalid');
     if (invalid.length) throw new BadRequestException({ message: invalid.map((p) => p.message), error: 'Invalid inquiry' });
     if (problems.length) throw new ConflictException({ message: problems.map((p) => p.message), error: 'Lot unavailable' });
@@ -44,6 +44,9 @@ export class InquiriesService {
           country: request.country.trim(),
           roasterType: request.roasterType ? toDb<RoasterType>(request.roasterType) : null,
           volumeBags: request.volumeBags ?? null,
+          businessType: request.businessType ? toDb<WholesaleBusinessType>(request.businessType) : null,
+          monthlyKg: request.monthlyKg ?? null,
+          location: request.location?.trim() || null,
           message: request.message?.trim() || null,
         },
       });
