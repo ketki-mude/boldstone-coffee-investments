@@ -32,8 +32,12 @@ const plexMono = IBM_Plex_Mono({
 
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? 'https://www.boldstoneinvestments.com';
 
+/** Previews (Vercel links, staging) stay out of search engines until launch flips this on. */
+const ALLOW_INDEXING = process.env.NEXT_PUBLIC_ALLOW_INDEXING === 'true';
+
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
+  robots: ALLOW_INDEXING ? undefined : { index: false, follow: false },
   title: {
     default: 'Boldstone — Traceable coffee from Western Uganda',
     template: '%s · Boldstone',

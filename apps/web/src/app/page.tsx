@@ -1,11 +1,9 @@
 import Link from 'next/link';
-import { FREE_DELIVERY_THRESHOLD, formatMoney, traceRecords } from '@boldstone/shared';
+import { FREE_DELIVERY_THRESHOLD, formatMoney } from '@boldstone/shared';
 import { IconArrowRight, IconLeaf, IconScan, IconTruck } from '@/components/icons';
-import { JuteBags } from '@/components/jute-bags';
 import { Photo } from '@/components/photo';
 import { ProductCard } from '@/components/product-card';
 import { TraceForm } from '@/components/trace-form';
-import { traceTagInfo } from '@/components/trace-tag';
 import { LinkButton, TextLink } from '@/components/ui';
 import { getProducts } from '@/lib/data';
 
@@ -15,7 +13,6 @@ import { getProducts } from '@/lib/data';
  */
 export default async function HomePage() {
   const products = await getProducts();
-  const [first, second] = traceRecords;
 
   return (
     <>
@@ -49,12 +46,12 @@ export default async function HomePage() {
           </ul>
         </div>
 
-        <div className="@container relative lg:col-span-6">
-          <Photo subject="picking" priority className="aspect-square w-full rounded-[3px]" sizes="(min-width: 1024px) 45vw, 100vw" />
-          {/* Two sacks standing at the foot of the photo; the top ~40% of each overlaps it. */}
-          <JuteBags
-            tags={[traceTagInfo(first), traceTagInfo(second ?? first)]}
-            className="z-10 -mt-[calc(min(100cqw,30rem)*0.27)] w-[min(100cqw,30rem)] sm:ml-8 lg:-ml-10"
+        <div className="lg:col-span-6">
+          <Photo
+            subject="picking"
+            priority
+            className="aspect-[4/3] w-full rounded-[3px] sm:aspect-[3/2] lg:aspect-[4/5]"
+            sizes="(min-width: 1024px) 45vw, 100vw"
           />
         </div>
       </section>
