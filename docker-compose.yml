@@ -1,0 +1,21 @@
+# Local Postgres + Redis for development.
+# If you already run Postgres/Redis on your machine (e.g. Homebrew), you don't need this.
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: boldstone
+      POSTGRES_PASSWORD: boldstone
+      POSTGRES_DB: boldstone
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+
+volumes:
+  pgdata:

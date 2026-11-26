@@ -1,0 +1,142 @@
+'use client';
+
+import Link from 'next/link';
+import { useEffect, useState } from 'react';
+import {
+  FREQUENCY_LABEL,
+  PAYMENT_LABEL,
+  company,
+  deliveryZones,
+  formatMoney,
+  type CartLine,
+  type DeliveryZoneId,
+  type OrderConfirmation as Order,
+} from '@boldstone/shared';
+import { cn, isoDate } from '@/lib/format';
+import { IconCheck, IconChat } from './icons';
+import { buttonClass } from './ui';
+
+interface Stored {
+  order: Order;
+  lines: CartLine[];
+  customer: { fullName: string; email: string; phone: string };
+  zone: DeliveryZoneId;
+}
+
+const STAGES = [
+  { id: 'awaiting-payment', label: 'Order placed' },
+  { id: 'paid', label: 'Paid' },
+  { id: 'roasting', label: 'Roasting' },
+  { id: 'packed', label: 'Packed' },
+  { id: 'out-for-delivery', label: 'On its way' },
+  { id: 'delivered', label: 'Delivered' },
+] as const;
+
+export function OrderConfirmation({ orderNumber }: { orderNumber: string }) {
+  const [data, setData] = useState<Stored | null>(null);
+  const [loaded, setLoaded] = useState(false);
+
+  useEffect(() => {
+    try {
+      const raw = sessionStorage.getItem('boldstone.lastOrder');
+      if (raw) {
+        const parsed = JSON.parse(raw) as Stored;
+        if (parsed.order?.orderNumber === orderNumber) setData(parsed);
+      }
+    } catch {
+      /* ignore */
+    }
+    setLoaded(true);
+  }, [orderNumber]);
+
+  const order = data?.order;
+  const firstName = data?.customer.fullName.split(' ')[0];
+  const zone = deliveryZones.find((z) => z.id === data?.zone);
+  const current = order ? STAGES.findIndex((s) => s.id === order.status) : 0;
+
+  return (
+    <div className="mx-auto max-w-3xl">
+      <div className="grid size-14 place-items-center rounded-full bg-leaf text-paper">
+        <IconCheck size={28} />
+      </div>
+      <p className="eyebrow mt-8 text-ink-3">Order {orderNumber}</p>
+      <h1 className="mt-3 text-[2.6rem] leading-[1.02] sm:text-[3.4rem]">
+        {loaded && firstName ? `Thank you, ${firstName}.` : 'Thank you.'}
+        <br />
+        <span className="text-ink-3">Your order is in.</span>
+      </h1>
+
+      {order && <p className="mt-6 max-w-xl text-lg leading-relaxed text-ink-2">{order.nextStep}</p>}
+
+      {/* Progress */}
+      <ol className="mt-12 grid grid-cols-6 gap-1.5" aria-label="Order progress">
+        {STAGES.map((s, i) => (
+          <li key={s.id} className="flex flex-col gap-2">
+            <span className={cn('h-1 rounded-full', i <= current ? 'bg-leaf' : 'bg-ink/10')} />
+            <span className={cn('hidden font-mono text-[0.625rem] uppercase tracking-[0.08em] sm:block', i <= current ? 'text-ink' : 'text-ink-3')}>
+              {s.label}
+            </span>
+          </li>
+        ))}
+      </ol>
+      <p className="mt-3 text-sm text-ink-3 sm:hidden">Step 1 of 6 · {STAGES[current]?.label}</p>
+
+      {order && (
+        <div className="mt-12 grid gap-8 rounded-[3px] border border-line bg-paper-2/50 p-6 sm:grid-cols-2 sm:p-8">
+          <dl className="space-y-4">
+            <div>
+              <dt className="eyebrow text-ink-3">Payment</dt>
+              <dd className="mt-1">{PAYMENT_LABEL[order.payment]}</dd>
+            </div>
+            {zone && (
+              <div>
+                <dt className="eyebrow text-ink-3">Delivery</dt>
+                <dd className="mt-1">
+                  {zone.name} · {zone.eta.toLowerCase()}
+                </dd>
+              </div>
+            )}
+            {order.subscription && (
+              <div>
+                <dt className="eyebrow text-ink-3">Subscription</dt>
+                <dd className="mt-1">
+                  {FREQUENCY_LABEL[order.subscription.frequency]} · next charge {isoDate(order.subscription.nextChargeOn)}
+                </dd>
+              </div>
+            )}
+          </dl>
+          <dl className="space-y-2 text-[0.9375rem]">
+            <div className="flex justify-between text-ink-2">
+              <dt>Subtotal</dt>
+              <dd className="tabular">{formatMoney(order.subtotal)}</dd>
+            </div>
+            {order.discount.amount > 0 && (
+              <div className="flex justify-between text-leaf">
+                <dt>Subscription savings</dt>
+                <dd className="tabular">−{formatMoney(order.discount)}</dd>
+              </div>
+            )}
+            <div className="flex justify-between text-ink-2">
+              <dt>Delivery</dt>
+              <dd className="tabular">{order.deliveryFee.amount === 0 ? 'Free' : formatMoney(order.deliveryFee)}</dd>
+            </div>
+            <div className="flex justify-between border-t border-line pt-3 text-lg font-medium">
+              <dt>Total</dt>
+              <dd className="tabular">{formatMoney(order.total)}</dd>
+            </div>
+          </dl>
+        </div>
+      )}
+
+      <div className="mt-10 flex flex-col gap-3 sm:flex-row">
+        <Link href="/shop" className={buttonClass('primary', 'lg')}>
+          Back to the shop
+        </Link>
+        <a href={company.whatsapp} className={buttonClass('secondary', 'lg')}>
+          <IconChat size={18} /> Questions? WhatsApp us
+        </a>
+      </div>
+      {data?.customer.email && <p className="mt-6 text-sm text-ink-3">A receipt is on its way to {data.customer.email}.</p>}
+    </div>
+  );
+}

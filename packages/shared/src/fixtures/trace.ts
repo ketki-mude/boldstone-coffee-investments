@@ -1,0 +1,101 @@
+import type { TraceRecord } from '../types';
+
+/** Sample "trace your bag" records — what a customer sees after scanning the QR code on a bag. */
+export const traceRecords: TraceRecord[] = [
+  {
+    code: 'BSK-2611-0142',
+    productSlug: 'kyenjojo-estate',
+    lotCode: 'BSL-26-KYE-01',
+    farmId: 'kyenjojo-estate',
+    roastBatch: 'R-2611-07',
+    roastedOn: '2026-11-20',
+    bestBefore: '2027-05-20',
+    weightGrams: 250,
+    events: [
+      {
+        date: '2026-10-14',
+        stage: 'harvest',
+        title: 'Hand-picked, ripe cherry only',
+        place: 'Block C, rows 12–18 · Kyenjojo Estate',
+        detail: 'Picked by the estate team over four days. Unripe and overripe cherries are sorted out at the tree.',
+      },
+      {
+        date: '2026-10-18',
+        stage: 'drying',
+        title: 'Sun-dried as whole cherry',
+        place: 'Raised beds · Kyenjojo Estate',
+        detail: 'Dried for 21 days and turned four times a day, down to 11.5% moisture.',
+      },
+      {
+        date: '2026-11-10',
+        stage: 'milling',
+        title: 'Hulled, graded and hand-sorted',
+        place: 'Boldstone dry mill · Fort Portal',
+        detail: 'Hulled, screened to Screen 18 and hand-sorted for defects before roasting.',
+      },
+      {
+        date: '2026-11-20',
+        stage: 'roasting',
+        title: 'Roasted to medium',
+        place: 'Boldstone roastery · Fort Portal',
+        detail: 'Batch R-2611-07 · 12 kg of green coffee · 11 min 40 s · first crack at 9 min 05 s.',
+      },
+      {
+        date: '2026-11-21',
+        stage: 'packing',
+        title: 'Packed and sealed',
+        place: 'Fort Portal',
+        detail: 'Bag 142 of 210 from this batch. One-way valve bag to keep it fresh.',
+      },
+    ],
+    isSample: true,
+  },
+  {
+    code: 'BSR-2611-0057',
+    productSlug: 'rwenzori-natural',
+    lotCode: 'BSL-26-RWZ-03',
+    farmId: 'rwenzori-growers',
+    roastBatch: 'R-2611-04',
+    roastedOn: '2026-11-17',
+    bestBefore: '2027-05-17',
+    weightGrams: 250,
+    events: [
+      {
+        date: '2026-10-03',
+        stage: 'harvest',
+        title: 'Picked on the upper slopes',
+        place: 'Rwenzori Foothill Growers · 1,900 m',
+        detail: 'Cherries delivered by 64 member families to the group’s collection point.',
+      },
+      {
+        date: '2026-10-05',
+        stage: 'drying',
+        title: 'Dried whole on raised beds (Drugar)',
+        place: 'Group drying yard · Rwenzori foothills',
+        detail: 'Slow-dried for 24 days in the cool mountain air.',
+      },
+      {
+        date: '2026-11-06',
+        stage: 'milling',
+        title: 'Hulled and graded',
+        place: 'Boldstone dry mill · Fort Portal',
+        detail: 'Graded to Screen 15+ and hand-sorted.',
+      },
+      {
+        date: '2026-11-17',
+        stage: 'roasting',
+        title: 'Roasted light',
+        place: 'Boldstone roastery · Fort Portal',
+        detail: 'Batch R-2611-04 · 8 kg green · 10 min 10 s · dropped 75 s after first crack.',
+      },
+      {
+        date: '2026-11-18',
+        stage: 'packing',
+        title: 'Packed and sealed',
+        place: 'Fort Portal',
+        detail: 'Bag 57 of 120 from this batch.',
+      },
+    ],
+    isSample: true,
+  },
+];

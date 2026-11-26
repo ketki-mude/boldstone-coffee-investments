@@ -1,0 +1,53 @@
+{
+  "name": "@boldstone/api",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Boldstone API — catalog, inventory ledger, checkout, subscriptions, green lots, inquiries",
+  "scripts": {
+    "start:dev": "nest start --watch",
+    "build": "prisma generate && nest build",
+    "start": "node dist/main.js",
+    "typecheck": "prisma generate && tsc -p tsconfig.json --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "prisma:generate": "prisma generate",
+    "prisma:migrate": "prisma migrate dev",
+    "prisma:deploy": "prisma migrate deploy",
+    "db:seed": "tsx prisma/seed.ts",
+    "db:reset": "prisma migrate reset --force && prisma generate && tsx prisma/seed.ts",
+    "jobs:subscriptions": "npm run build:scripts && node dist-scripts/scripts/run-subscriptions.js",
+    "smoke": "bash scripts/smoke.sh",
+    "payments:confirm": "npm run build:scripts && node dist-scripts/scripts/confirm-payment.js",
+    "build:scripts": "rm -rf dist-scripts && tsc -p tsconfig.scripts.json"
+  },
+  "dependencies": {
+    "@boldstone/shared": "*",
+    "@fastify/static": "^10.1.12",
+    "@nestjs/bullmq": "^12.0.2",
+    "@nestjs/common": "^12.6.2",
+    "@nestjs/core": "^12.6.2",
+    "@nestjs/platform-fastify": "^12.6.2",
+    "@nestjs/swagger": "^12.1.2",
+    "@prisma/adapter-pg": "^7.10.1",
+    "@prisma/client": "^7.10.1",
+    "bullmq": "^6.7.10",
+    "class-transformer": "^0.5.1",
+    "class-validator": "^0.15.1",
+    "dotenv": "^18.0.10",
+    "ioredis": "^6.1.0",
+    "pg": "^8.23.1",
+    "reflect-metadata": "^0.2.2",
+    "rxjs": "^7.8.2"
+  },
+  "devDependencies": {
+    "@nestjs/cli": "^12.0.15",
+    "@nestjs/testing": "^12.6.2",
+    "@types/node": "^26.6.10",
+    "@types/pg": "^8.23.1",
+    "prisma": "^7.10.1",
+    "tsx": "^4.23.15",
+    "typescript": "^5.9.3",
+    "vitest": "^5.1.2"
+  },
+  "type": "module"
+}

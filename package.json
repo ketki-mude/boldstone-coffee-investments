@@ -1,0 +1,24 @@
+{
+  "name": "boldstone",
+  "private": true,
+  "description": "Boldstone Coffee — B2C coffee shop + B2B green coffee platform",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build:shared": "npm run build -w @boldstone/shared",
+    "dev:web": "npm run dev -w @boldstone/web",
+    "dev:api": "npm run start:dev -w @boldstone/api",
+    "build": "npm run build:shared && npm run build -w @boldstone/api && npm run build -w @boldstone/web",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "lint": "npm run lint --workspaces --if-present",
+    "test": "npm run test --workspaces --if-present"
+  },
+  "devDependencies": {
+    "typescript": "5.9.3"
+  }
+}

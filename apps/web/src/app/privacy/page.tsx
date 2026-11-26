@@ -1,0 +1,9 @@
+import type { Metadata } from 'next';
+import { LegalPage } from '@/components/legal-page';
+import { privacy } from '@/content/legal';
+
+export const metadata: Metadata = { title: 'Privacy policy' };
+
+export default function PrivacyPage() {
+  return <LegalPage title="Privacy policy" doc={privacy} />;
+}

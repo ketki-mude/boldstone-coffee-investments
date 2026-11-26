@@ -1,0 +1,641 @@
+// Boldstone data model.
+// Traceability spine:  Region → Farm → GreenLot → RoastBatch → Product bag (TraceRecord)
+// Contract for API responses: packages/shared/src/types.ts
+//
+// Conventions
+// - Money is always an Int in the currency's minor unit (UGX: 1 = 1 shilling, USD: 1 = 1 cent) + a Currency.
+// - Stock is a ledger (InventoryMovement). Available stock = SUM(delta). Never store a mutable stock number.
+// - Enums that the website sees use the same values as the shared types; hyphens are stored via @map.
+// - Every placeholder row keeps isSample = true so the team can find and replace it.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+/* ───────────────────────────── Enums (shared with the website) ───────────────────────────── */
+
+enum Currency {
+  UGX
+  USD
+}
+
+enum Species {
+  arabica
+  robusta
+}
+
+enum Process {
+  washed
+  natural
+  honey
+}
+
+enum RoastLevel {
+  light
+  medium
+  medium_dark @map("medium-dark")
+  dark
+}
+
+enum Grind {
+  whole_bean   @map("whole-bean")
+  espresso
+  moka_pot     @map("moka-pot")
+  filter
+  french_press @map("french-press")
+}
+
+enum BrewMethod {
+  espresso
+  moka_pot     @map("moka-pot")
+  filter
+  french_press @map("french-press")
+  milk_drinks  @map("milk-drinks")
+}
+
+enum FarmType {
+  estate
+  smallholder_network @map("smallholder-network")
+  cooperative
+}
+
+enum LotStatus {
+  available
+  pre_shipment @map("pre-shipment")
+  reserved
+  contracted
+  sold_out     @map("sold-out")
+}
+
+enum PriceType {
+  on_request  @map("on-request")
+  indicative
+}
+
+enum DeforestationCheck {
+  passed
+  pending
+}
+
+enum TraceStage {
+  harvest
+  processing
+  drying
+  milling
+  roasting
+  packing
+}
+
+enum PurchaseType {
+  one_time     @map("one-time")
+  subscription
+}
+
+enum SubscriptionFrequency {
+  every_2_weeks  @map("every-2-weeks")
+  monthly
+  every_2_months @map("every-2-months")
+}
+
+enum DeliveryZoneId {
+  fort_portal @map("fort-portal")
+  kampala
+  upcountry
+  pickup
+}
+
+enum PaymentMethod {
+  mtn_momo         @map("mtn-momo")
+  airtel_money     @map("airtel-money")
+  card
+  cash_on_delivery @map("cash-on-delivery")
+}
+
+enum OrderStatus {
+  awaiting_payment @map("awaiting-payment")
+  paid
+  roasting
+  packed
+  out_for_delivery @map("out-for-delivery")
+  delivered
+  cancelled
+}
+
+enum InquiryType {
+  sample
+  quote
+  general
+}
+
+enum RoasterType {
+  specialty_roaster  @map("specialty-roaster")
+  commercial_roaster @map("commercial-roaster")
+  importer
+  other
+}
+
+/* ───────────────────────────── Enums (internal) ───────────────────────────── */
+
+enum MovementReason {
+  RECEIVED // roasted + packed stock added
+  RESERVED // held for an order that is not paid yet (negative)
+  RELEASED // reservation given back (order cancelled, or converted to SOLD)
+  SOLD     // paid order (negative)
+  ADJUSTED // stock count correction (+/-)
+}
+
+enum PaymentStatus {
+  PENDING
+  SUCCEEDED
+  FAILED
+  CANCELLED
+  REFUNDED
+}
+
+enum SubscriptionStatus {
+  ACTIVE
+  PAUSED
+  CANCELLED
+}
+
+enum CycleStatus {
+  SCHEDULED
+  REMINDED
+  CHARGED
+  FAILED
+  SKIPPED
+}
+
+enum InquiryStage {
+  NEW
+  SAMPLE_SENT
+  NEGOTIATING
+  CONTRACTED
+  LOST
+}
+
+enum OrderSource {
+  CHECKOUT
+  SUBSCRIPTION_RENEWAL
+  ADMIN
+  AGENT
+}
+
+enum ActorType {
+  HUMAN
+  AGENT
+  SYSTEM
+}
+
+enum Role {
+  ADMIN
+  OPERATIONS
+  SALES
+  VIEWER
+}
+
+/* ───────────────────────────── Origins ───────────────────────────── */
+
+model Region {
+  id          String    @id
+  name        String
+  district    String
+  lat         Float
+  lon         Float
+  altitudeMin Int
+  altitudeMax Int
+  species     Species[]
+  summary     String
+  sortOrder   Int       @default(0)
+
+  farms    Farm[]
+  lots     GreenLot[]
+  products Product[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Farm {
+  id          String    @id
+  name        String
+  type        FarmType
+  regionId    String
+  region      Region    @relation(fields: [regionId], references: [id])
+  lat         Float
+  lon         Float
+  acres       Float
+  altitudeMin Int
+  altitudeMax Int
+  producers   Int
+  species     Species[]
+  shadeTrees  String[]
+  practices   String[]
+  summary     String
+  story       String
+  isSample    Boolean   @default(true)
+  sortOrder   Int       @default(0)
+
+  lots         GreenLot[]
+  products     Product[]
+  traceRecords TraceRecord[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([regionId])
+}
+
+/* ───────────────────────────── B2B: green coffee ───────────────────────────── */
+
+model GreenLot {
+  code           String             @id
+  name           String
+  species        Species
+  process        Process
+  varieties      String[]
+  grade          String
+  regionId       String
+  region         Region             @relation(fields: [regionId], references: [id])
+  farmId         String?
+  farm           Farm?              @relation(fields: [farmId], references: [id])
+  producerType   FarmType
+  altitudeMin    Int
+  altitudeMax    Int
+  harvestSeason  String
+  harvestMonths  String
+  cupScore       Float
+  /// CuppingScores (fragrance, flavor, aftertaste, acidity, body, balance, overall)
+  cupping        Json
+  cupNotes       String[]
+  moisturePct    Float
+  waterActivity  Float
+  screen         String
+  defects        String
+  density        Int
+  bagKg          Int
+  bagType        String
+  bagsTotal      Int
+  bagsAvailable  Int
+  minBags        Int
+  warehouse      String
+  incoterms      String[]
+  shipmentWindow String
+  priceType      PriceType          @default(on_request)
+  priceAmount    Int?
+  priceCurrency  Currency?
+  priceBasis     String?
+  certifications String[]
+  eudrPlotsMapped Int
+  eudrPlotsTotal Int
+  eudrCheck      DeforestationCheck @default(pending)
+  summary        String
+  status         LotStatus          @default(available)
+  isSample       Boolean            @default(true)
+  sortOrder      Int                @default(0)
+
+  products     Product[]
+  roastBatches RoastBatch[]
+  traceRecords TraceRecord[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([status])
+  @@index([species, process])
+}
+
+model RoastBatch {
+  id          String     @id @default(cuid())
+  code        String     @unique
+  lotCode     String?
+  lot         GreenLot?  @relation(fields: [lotCode], references: [code])
+  roastedOn   DateTime   @db.Date
+  roastLevel  RoastLevel
+  greenKg     Float
+  roastedKg   Float?
+  durationSec Int?
+  notes       String?
+
+  traceRecords TraceRecord[]
+
+  createdAt DateTime @default(now())
+}
+
+/* ───────────────────────────── B2C: roasted coffee ───────────────────────────── */
+
+model Product {
+  id                      String       @id
+  slug                    String       @unique
+  name                    String
+  tagline                 String
+  description             String
+  species                 Species[]
+  /// [{ species, percent }] for blends
+  composition             Json?
+  process                 Process
+  roastLevel              RoastLevel
+  regionId                String
+  region                  Region       @relation(fields: [regionId], references: [id])
+  farmId                  String?
+  farm                    Farm?        @relation(fields: [farmId], references: [id])
+  lotCode                 String?
+  lot                     GreenLot?    @relation(fields: [lotCode], references: [code])
+  varieties               String[]
+  altitudeMin             Int
+  altitudeMax             Int
+  tastingNotes            String[]
+  /// TasteProfile { acidity, body, sweetness, intensity } 1–5
+  profile                 Json
+  bestFor                 BrewMethod[]
+  grinds                  Grind[]
+  subscriptionDiscountPct Int          @default(10)
+  /// BagLabel { base, ink, accent }
+  label                   Json
+  sampleTraceCode         String?
+  badges                  String[]
+  isSample                Boolean      @default(true)
+  isActive                Boolean      @default(true)
+  sortOrder               Int          @default(0)
+
+  variants     ProductVariant[]
+  traceRecords TraceRecord[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model ProductVariant {
+  id          String   @id @default(cuid())
+  sku         String   @unique
+  productId   String
+  product     Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  weightGrams Int
+  priceAmount Int
+  currency    Currency @default(UGX)
+  isActive    Boolean  @default(true)
+
+  movements     InventoryMovement[]
+  orderLines    OrderLine[]
+  subscriptions Subscription[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([productId])
+}
+
+/// Stock ledger. Available stock for a variant = SUM(delta).
+model InventoryMovement {
+  id        String         @id @default(cuid())
+  variantId String
+  variant   ProductVariant @relation(fields: [variantId], references: [id])
+  delta     Int
+  reason    MovementReason
+  orderId   String?
+  order     Order?         @relation(fields: [orderId], references: [id])
+  note      String?
+  /// "system:seed", "checkout", "staff:<id>", "agent:<id>"
+  actor     String
+  createdAt DateTime       @default(now())
+
+  @@index([variantId])
+  @@index([orderId])
+}
+
+/* ───────────────────────────── Customers & orders ───────────────────────────── */
+
+model Customer {
+  id       String @id @default(cuid())
+  email    String @unique
+  fullName String
+  phone    String
+
+  orders        Order[]
+  subscriptions Subscription[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Order {
+  id                 String         @id @default(cuid())
+  number             String         @unique
+  customerId         String
+  customer           Customer       @relation(fields: [customerId], references: [id])
+  status             OrderStatus    @default(awaiting_payment)
+  source             OrderSource    @default(CHECKOUT)
+  currency           Currency       @default(UGX)
+  subtotalAmount     Int
+  discountAmount     Int
+  deliveryFeeAmount  Int
+  totalAmount        Int
+  paymentMethod      PaymentMethod
+  deliveryZone       DeliveryZoneId
+  deliveryDistrict   String
+  deliveryArea       String
+  deliveryDirections String?
+  giftMessage        String?
+  subscriptionId     String?
+  subscription       Subscription?  @relation("RenewalOrders", fields: [subscriptionId], references: [id])
+
+  lines     OrderLine[]
+  payments  Payment[]
+  movements InventoryMovement[]
+  cycle     SubscriptionCycle?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([customerId])
+  @@index([status])
+}
+
+model OrderLine {
+  id              String                 @id @default(cuid())
+  orderId         String
+  order           Order                  @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  variantId       String
+  variant         ProductVariant         @relation(fields: [variantId], references: [id])
+  sku             String
+  productName     String
+  weightGrams     Int
+  grind           Grind
+  quantity        Int
+  unitPriceAmount Int
+  discountAmount  Int
+  lineTotalAmount Int
+  purchase        PurchaseType
+  frequency       SubscriptionFrequency?
+
+  @@index([orderId])
+}
+
+model Payment {
+  id           String        @id @default(cuid())
+  orderId      String
+  order        Order         @relation(fields: [orderId], references: [id])
+  /// manual | flutterwave | pesapal
+  provider     String
+  method       PaymentMethod
+  status       PaymentStatus @default(PENDING)
+  reference    String        @unique
+  amount       Int
+  currency     Currency
+  instructions String?
+  raw          Json?
+  confirmedAt  DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([orderId])
+}
+
+/* ───────────────────────────── Subscriptions ───────────────────────────── */
+
+model Subscription {
+  id                 String                @id @default(cuid())
+  customerId         String
+  customer           Customer              @relation(fields: [customerId], references: [id])
+  variantId          String
+  variant            ProductVariant        @relation(fields: [variantId], references: [id])
+  grind              Grind
+  quantity           Int
+  frequency          SubscriptionFrequency
+  status             SubscriptionStatus    @default(ACTIVE)
+  nextChargeOn       DateTime              @db.Date
+  discountPct        Int
+  paymentMethod      PaymentMethod
+  deliveryZone       DeliveryZoneId
+  deliveryDistrict   String
+  deliveryArea       String
+  deliveryDirections String?
+  originOrderId      String?
+
+  cycles        SubscriptionCycle[]
+  renewalOrders Order[]             @relation("RenewalOrders")
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([status, nextChargeOn])
+}
+
+/// One row per billing date. The (subscriptionId, chargeOn) pair makes the worker idempotent.
+model SubscriptionCycle {
+  id             String       @id @default(cuid())
+  subscriptionId String
+  subscription   Subscription @relation(fields: [subscriptionId], references: [id], onDelete: Cascade)
+  chargeOn       DateTime     @db.Date
+  status         CycleStatus  @default(SCHEDULED)
+  remindedAt     DateTime?
+  orderId        String?      @unique
+  order          Order?       @relation(fields: [orderId], references: [id])
+  note           String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([subscriptionId, chargeOn])
+}
+
+/* ───────────────────────────── B2B inquiries ───────────────────────────── */
+
+model Inquiry {
+  id          String       @id @default(cuid())
+  reference   String       @unique
+  type        InquiryType
+  lotCodes    String[]
+  company     String
+  contactName String
+  email       String
+  phone       String?
+  country     String
+  roasterType RoasterType?
+  volumeBags  Int?
+  message     String?
+  stage       InquiryStage @default(NEW)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([stage])
+}
+
+/* ───────────────────────────── Traceability ───────────────────────────── */
+
+model TraceRecord {
+  code           String     @id
+  productSlug    String
+  product        Product    @relation(fields: [productSlug], references: [slug])
+  lotCode        String
+  lot            GreenLot   @relation(fields: [lotCode], references: [code])
+  farmId         String
+  farm           Farm       @relation(fields: [farmId], references: [id])
+  roastBatchCode String
+  roastBatch     RoastBatch @relation(fields: [roastBatchCode], references: [code])
+  roastedOn      DateTime   @db.Date
+  bestBefore     DateTime   @db.Date
+  weightGrams    Int
+  isSample       Boolean    @default(true)
+
+  events TraceEvent[]
+
+  createdAt DateTime @default(now())
+}
+
+model TraceEvent {
+  id        String      @id @default(cuid())
+  traceCode String
+  trace     TraceRecord @relation(fields: [traceCode], references: [code], onDelete: Cascade)
+  date      DateTime    @db.Date
+  stage     TraceStage
+  title     String
+  place     String
+  detail    String
+  sortOrder Int         @default(0)
+
+  @@index([traceCode])
+}
+
+/* ───────────────────────────── Audit, staff, counters ───────────────────────────── */
+
+/// Every write records who did it — a person, an AI agent, or the system.
+model AuditLog {
+  id        String    @id @default(cuid())
+  actorType ActorType
+  actorId   String
+  /// e.g. "order.created", "inquiry.created", "subscription.renewed"
+  action    String
+  entity    String
+  entityId  String
+  data      Json?
+  createdAt DateTime  @default(now())
+
+  @@index([entity, entityId])
+  @@index([createdAt])
+}
+
+model StaffUser {
+  id           String  @id @default(cuid())
+  email        String  @unique
+  name         String
+  role         Role    @default(VIEWER)
+  passwordHash String?
+  isActive     Boolean @default(true)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+/// Sequential human-friendly numbers, e.g. key "order:2611" → BS-2611-0001.
+model Counter {
+  key   String @id
+  value Int    @default(0)
+}
