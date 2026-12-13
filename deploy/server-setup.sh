@@ -9,6 +9,10 @@
 set -euo pipefail
 REPO_URL="${REPO_URL:-https://github.com/ketki-mude/boldstone-coffee-investments.git}"
 APP_DIR=/opt/boldstone/app
+# No questions while installing (Ubuntu would otherwise ask which services to restart).
+APT="sudo DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=a apt-get -y -q"
+sudo mkdir -p /etc/needrestart/conf.d
+echo "\$nrconf{restart} = 'a';" | sudo tee /etc/needrestart/conf.d/99-boldstone.conf >/dev/null
 
 echo "→ Swap (2 GB): building the website needs more memory than a 2 GB server has free"
 if ! swapon --show | grep -q /swapfile; then
@@ -21,20 +25,20 @@ fi
 
 echo "→ Docker (from Docker's own package repository)"
 if ! command -v docker >/dev/null; then
-  sudo apt-get update
-  sudo apt-get install -y ca-certificates curl git
+  $APT update
+  $APT install ca-certificates curl git
   sudo install -m 0755 -d /etc/apt/keyrings
   sudo curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc
   sudo chmod a+r /etc/apt/keyrings/docker.asc
   echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/ubuntu $(. /etc/os-release && echo "$VERSION_CODENAME") stable" |
     sudo tee /etc/apt/sources.list.d/docker.list >/dev/null
-  sudo apt-get update
-  sudo apt-get install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
+  $APT update
+  $APT install docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
   sudo usermod -aG docker "$USER"
 fi
 
 echo "→ Automatic security updates"
-sudo apt-get install -y unattended-upgrades
+$APT install unattended-upgrades
 sudo dpkg-reconfigure -f noninteractive unattended-upgrades
 
 echo "→ The code, in $APP_DIR"
