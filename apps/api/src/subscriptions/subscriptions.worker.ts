@@ -18,7 +18,7 @@ export class SubscriptionsProcessor extends WorkerHost {
   }
 }
 
-/** Registers the repeatable job: every day at 06:00 Kampala time. Idempotent across restarts. */
+/** Registers the repeatable job: every day at 06:00 Melbourne time. Idempotent across restarts. */
 @Injectable()
 export class SubscriptionsScheduler implements OnModuleInit {
   private readonly logger = new Logger(SubscriptionsScheduler.name);
@@ -28,9 +28,9 @@ export class SubscriptionsScheduler implements OnModuleInit {
   async onModuleInit(): Promise<void> {
     await this.queue.upsertJobScheduler(
       DAILY_SCHEDULER_ID,
-      { pattern: '0 6 * * *', tz: 'Africa/Kampala' },
+      { pattern: '0 6 * * *', tz: 'Australia/Melbourne' },
       { name: 'run-daily', data: {}, opts: { removeOnComplete: 30, removeOnFail: 100 } },
     );
-    this.logger.log('Daily subscriptions job scheduled for 06:00 Africa/Kampala');
+    this.logger.log('Daily subscriptions job scheduled for 06:00 Australia/Melbourne');
   }
 }

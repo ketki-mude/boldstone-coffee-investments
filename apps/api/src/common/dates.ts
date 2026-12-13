@@ -1,20 +1,27 @@
 /**
  * Date-only helpers. Business dates (charge days, roast dates) are calendar dates in
- * East Africa Time (UTC+3, no daylight saving). They are stored in Postgres as DATE and
- * represented in code as ISO strings "YYYY-MM-DD".
+ * Melbourne time (the shop sells in Australia; daylight saving is handled by Intl).
+ * They are stored in Postgres as DATE and represented in code as ISO strings "YYYY-MM-DD".
  */
 
-const EAT_OFFSET_MS = 3 * 60 * 60 * 1000;
+export const BUSINESS_TIME_ZONE = 'Australia/Melbourne';
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-/** Today's date in Kampala, e.g. "2026-11-25". */
-export function todayEat(now: Date = new Date()): string {
-  return new Date(now.getTime() + EAT_OFFSET_MS).toISOString().slice(0, 10);
+const isoDay = new Intl.DateTimeFormat('en-CA', {
+  timeZone: BUSINESS_TIME_ZONE,
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+});
+
+/** Today's date in Melbourne, e.g. "2026-12-13". */
+export function todayLocal(now: Date = new Date()): string {
+  return isoDay.format(now);
 }
 
-/** "2611" for November 2026 — used in order and inquiry numbers. */
-export function yymmEat(now: Date = new Date()): string {
-  const d = todayEat(now);
+/** "2612" for December 2026 — used in order, inquiry and trace numbers. */
+export function yymmLocal(now: Date = new Date()): string {
+  const d = todayLocal(now);
   return d.slice(2, 4) + d.slice(5, 7);
 }
 

@@ -1,8 +1,11 @@
 /**
  * Seeds the database with the shared placeholder data (packages/shared/src/fixtures).
- * Safe to re-run: reference data is upserted; opening stock is only added once per variant.
+ * Safe to re-run: regions and farms are upserted; opening stock is only added once per variant.
+ * Coffees, sizes (prices) and green lots are only CREATED: once they exist, staff edit them in the
+ * admin and a re-run must not undo that. To force the fixture values back (local development only):
  *
  *   npm run db:seed -w @boldstone/api
+ *   SEED_OVERWRITE=true npm run db:seed -w @boldstone/api
  */
 import 'dotenv/config';
 import { farms, lots, products, regions, traceRecords } from '@boldstone/shared';
@@ -14,6 +17,7 @@ import { toDb } from '../src/common/enum-map.js';
 
 const prisma = createPrismaClient();
 const ACTOR = { type: 'SYSTEM' as const, id: 'system:seed' };
+const OVERWRITE = process.env.SEED_OVERWRITE === 'true';
 
 /** "Batch R-2611-07 · 12 kg of green coffee · …" → 12 */
 function greenKgFrom(detail?: string): number {
@@ -109,8 +113,17 @@ async function main() {
     await prisma.greenLot.upsert({
       where: { code: l.code },
       create: { code: l.code, ...data },
-      update: { ...data, ...(l.farmId ? {} : { farm: { disconnect: true } }) },
+      // Staff edit lots in the admin: never overwrite them unless asked.
+      update: OVERWRITE ? { ...data, ...(l.farmId ? {} : { farm: { disconnect: true } }) } : {},
     });
+    // Bags already gone in the sample data are recorded as one allocation, so the admin's
+    // "left of total" matches what the website shows (available = total − allocations).
+    const sold = l.bagsTotal - l.bagsAvailable;
+    if (sold > 0 && (await prisma.lotAllocation.count({ where: { lotCode: l.code } })) === 0) {
+      await prisma.lotAllocation.create({
+        data: { lotCode: l.code, bags: sold, buyerName: 'Earlier buyers (sample data)', note: 'Allocated before the admin existed', actor: ACTOR.id },
+      });
+    }
   }
 
   // Products, variants and opening stock (ledger)
@@ -145,7 +158,8 @@ async function main() {
     await prisma.product.upsert({
       where: { id: p.id },
       create: { id: p.id, ...data },
-      update: { ...data, ...(p.farmId ? {} : { farm: { disconnect: true } }) },
+      // Staff edit coffees and prices in the admin: never overwrite them unless asked.
+      update: OVERWRITE ? { ...data, ...(p.farmId ? {} : { farm: { disconnect: true } }) } : {},
     });
 
     for (const v of p.variants) {
@@ -158,7 +172,7 @@ async function main() {
           priceAmount: v.price.amount,
           currency: v.price.currency,
         },
-        update: { weightGrams: v.weightGrams, priceAmount: v.price.amount, currency: v.price.currency },
+        update: OVERWRITE ? { weightGrams: v.weightGrams, priceAmount: v.price.amount, currency: v.price.currency } : {},
       });
       const hasOpening = await prisma.inventoryMovement.count({
         where: { variantId: variant.id, reason: 'RECEIVED', actor: ACTOR.id },

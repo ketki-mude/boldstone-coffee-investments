@@ -4,6 +4,7 @@ export * from './billing';
 export * from './labels';
 export * from './pricing';
 export * from './australia';
+export * from './admin';
 export { products } from './fixtures/products';
 export { lots } from './fixtures/lots';
 export { regions, farms } from './fixtures/origins';

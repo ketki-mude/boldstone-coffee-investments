@@ -35,6 +35,12 @@ npm run dev:api             # http://localhost:4000/api/v1
 The website runs on its own with built-in sample data. To use the real API, set
 `API_URL=http://localhost:4000/api/v1` in `apps/web/.env.local`.
 
+## Going live
+
+The live site runs on one AWS Lightsail server in Sydney, with Lightsail's managed Postgres and
+Cloudflare in front. Step-by-step guide: [deploy/README.md](deploy/README.md). Every push to
+`main` is built and tested by GitHub Actions, and can deploy automatically once switched on.
+
 ## Sample content
 
 The coffee range, farm profiles and green lots are **placeholders** until the team

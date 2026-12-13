@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import type { CheckoutRequest } from '@boldstone/shared';
 import { CheckoutError, demoCheckout } from '@/lib/demo-orders';
+import { customerToken } from '@/lib/server-api';
 
 const API_URL = process.env.API_URL?.replace(/\/$/, '');
 
@@ -15,9 +16,11 @@ export async function POST(req: Request) {
 
   if (API_URL) {
     try {
+      // Signed-in customers: the order goes on their account (and subscriptions are allowed).
+      const token = await customerToken();
       const res = await fetch(`${API_URL}/checkout`, {
         method: 'POST',
-        headers: { 'content-type': 'application/json' },
+        headers: { 'content-type': 'application/json', ...(token ? { authorization: `Bearer ${token}` } : {}) },
         body: JSON.stringify(body),
         cache: 'no-store',
       });

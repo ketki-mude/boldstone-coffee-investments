@@ -5,6 +5,7 @@ import {
   Inject,
   Injectable,
   Logger,
+  UnauthorizedException,
 } from '@nestjs/common';
 import {
   type CartLine,
@@ -23,7 +24,7 @@ import { nextNumber } from '../common/numbering.js';
 import { AuditService } from '../audit/audit.service.js';
 import { CatalogService } from '../catalog/catalog.service.js';
 import { InventoryService } from '../inventory/inventory.service.js';
-import { NotificationsService } from '../notifications/notifications.service.js';
+import type { SignedInCustomer } from '../auth/session.service.js';
 import { PAYMENT_PROVIDER, type PaymentProvider } from '../payments/payment-provider.js';
 import { PaymentsService } from '../payments/payments.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -55,14 +56,24 @@ export class CheckoutService {
     private readonly inventory: InventoryService,
     private readonly payments: PaymentsService,
     private readonly audit: AuditService,
-    private readonly notifications: NotificationsService,
     @Inject(PAYMENT_PROVIDER) private readonly provider: PaymentProvider,
   ) {}
 
-  async checkout(request: CheckoutRequest, now: Date = new Date()): Promise<OrderConfirmation> {
-    const email = request.customer.email.trim().toLowerCase();
-    const actor = customerActor(email);
+  /**
+   * Guests can buy one-off bags. Subscriptions need a signed-in customer, so they can
+   * skip, pause, cancel and update their card later. A signed-in order always goes on
+   * the account's email, whatever was typed in the form.
+   */
+  async checkout(request: CheckoutRequest, now: Date = new Date(), signedIn?: SignedInCustomer | null): Promise<OrderConfirmation> {
     const lines = normaliseLines(request.lines);
+    if (!signedIn && lines.some((l) => l.purchase === 'subscription')) {
+      throw new UnauthorizedException({
+        message: ['Please sign in with Google to start a subscription, so you can skip, pause or cancel it later.'],
+        error: 'Sign in needed',
+      });
+    }
+    const email = (signedIn?.email ?? request.customer.email).trim().toLowerCase();
+    const actor = customerActor(email);
 
     const placed = await this.placeOrder(request, lines, email, actor, now);
 
@@ -98,13 +109,7 @@ export class CheckoutService {
       throw new BadGatewayException('We could not start your payment, so the order was not placed. Please try again.');
     }
 
-    await this.notifications.send({
-      channel: 'email',
-      to: email,
-      template: 'order.received',
-      data: { orderNumber: placed.orderNumber, total: placed.confirmation.total },
-    });
-
+    // The "order received" email goes out when the payment is confirmed (PaymentsService.confirm).
     return { ...placed.confirmation, nextStep: instructions, ...(clientSecret ? { paymentClientSecret: clientSecret } : {}) };
   }
 
@@ -141,12 +146,6 @@ export class CheckoutService {
         const totals = priceCart(lines, products, request.delivery.zone);
 
         // 3. Customer, order, lines.
-        const customer = await tx.customer.upsert({
-          where: { email },
-          create: { email, fullName: request.customer.fullName.trim(), phone: request.customer.phone.trim() },
-          update: { fullName: request.customer.fullName.trim(), phone: request.customer.phone.trim() },
-        });
-
         const address = {
           deliveryLine1: request.delivery.line1.trim(),
           deliverySuburb: request.delivery.suburb.trim(),
@@ -154,6 +153,20 @@ export class CheckoutService {
           deliveryPostcode: request.delivery.postcode.trim(),
           deliveryDirections: request.delivery.directions?.trim() || null,
         };
+        // Remember the address for next time (shown in My details and prefilled at checkout).
+        const saved = {
+          savedLine1: address.deliveryLine1,
+          savedSuburb: address.deliverySuburb,
+          savedState: address.deliveryState,
+          savedPostcode: address.deliveryPostcode,
+          savedDirections: address.deliveryDirections,
+        };
+        const details = { fullName: request.customer.fullName.trim(), phone: request.customer.phone.trim(), ...saved };
+        const customer = await tx.customer.upsert({
+          where: { email },
+          create: { email, ...details },
+          update: details,
+        });
 
         const orderNumber = await nextNumber(tx, 'BS', now);
         const order = await tx.order.create({
@@ -273,12 +286,16 @@ export class CheckoutService {
   }
 
   /** Cancel an unpaid order: release its stock and cancel subscriptions it created. */
-  async cancel(orderId: string, actor: Actor, reason: string): Promise<void> {
+  async cancel(orderId: string, actor: Actor, reason: string, action = 'order.cancelled'): Promise<void> {
     await this.prisma.$transaction(async (tx) => {
-      await tx.order.update({ where: { id: orderId }, data: { status: 'cancelled' } });
+      await tx.order.update({
+        where: { id: orderId },
+        data: { status: 'cancelled', cancelledAt: new Date(), cancelReason: reason },
+      });
+      await tx.payment.updateMany({ where: { orderId, status: 'PENDING' }, data: { status: 'CANCELLED' } });
       await this.inventory.releaseReservations(tx, orderId, actor.id, reason);
       await tx.subscription.updateMany({ where: { originOrderId: orderId }, data: { status: 'CANCELLED' } });
-      await this.audit.record({ actor, action: 'order.cancelled', entity: 'Order', entityId: orderId, data: { reason } }, tx);
+      await this.audit.record({ actor, action, entity: 'Order', entityId: orderId, data: { reason } }, tx);
     });
   }
 }

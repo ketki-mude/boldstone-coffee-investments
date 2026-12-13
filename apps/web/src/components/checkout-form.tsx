@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { Elements, PaymentElement, useElements, useStripe } from '@stripe/react-stripe-js';
-import { loadStripe, type Appearance, type Stripe, type StripeElements } from '@stripe/stripe-js';
+import type { Stripe, StripeElements } from '@stripe/stripe-js';
 import {
   FREQUENCY_LABEL,
   GRIND_LABEL,
@@ -16,45 +16,26 @@ import {
   isValidAbn,
   type AustralianState,
   type CheckoutRequest,
+  type CustomerMe,
   type OrderConfirmation,
 } from '@boldstone/shared';
 import { useCart } from '@/lib/cart';
+import { STRIPE_APPEARANCE, STRIPE_FONTS, stripePromise as sharedStripePromise } from '@/lib/stripe-client';
 import { cn, weight } from '@/lib/format';
 import { CardMarks } from './card-marks';
+import { GoogleSignIn, SignOutButton, isGoogleSignInOn } from './google-sign-in';
 import { IconCheck } from './icons';
 import { ProductBag } from './product-bag';
 import { buttonClass } from './ui';
 
-/*
- * Card payments run through Stripe. The card form is Stripe's own (an iframe on our page), so card
- * numbers go straight to Stripe and never touch our servers. Without a publishable key (e.g. the
- * Vercel preview) the checkout still works end-to-end, but nothing is charged.
- */
-const PUBLISHABLE_KEY = process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY;
-const stripePromise = PUBLISHABLE_KEY ? loadStripe(PUBLISHABLE_KEY) : null;
+/* Card payments: see lib/stripe-client.ts. */
+const stripePromise = sharedStripePromise;
 
 const ZONE = deliveryZones[0];
 const STATES = Object.keys(STATE_LABEL) as AustralianState[];
 
-/** Stripe's card form, dressed in the site's colours and type. */
-const APPEARANCE: Appearance = {
-  theme: 'stripe',
-  variables: {
-    colorPrimary: '#0f6e5a',
-    colorText: '#141a17',
-    colorDanger: '#b23a2b',
-    colorBackground: '#ffffff',
-    fontFamily: '"IBM Plex Sans", system-ui, sans-serif',
-    fontSizeBase: '15px',
-    borderRadius: '3px',
-  },
-  rules: {
-    '.Input': { borderColor: '#d9d2c4', boxShadow: 'none' },
-    '.Input:focus': { borderColor: '#141a17', boxShadow: 'none' },
-    '.Label': { fontWeight: '500' },
-  },
-};
-const FONTS = [{ cssSrc: 'https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500&display=swap' }];
+const APPEARANCE = STRIPE_APPEARANCE;
+const FONTS = STRIPE_FONTS;
 
 interface StripeApi {
   stripe: Stripe;
@@ -94,14 +75,99 @@ function Field({
 const INPUT =
   'h-12 w-full rounded-[3px] border border-line-2 bg-white/70 px-3.5 text-[0.9375rem] text-ink placeholder:text-ink-3/80 transition-colors focus:border-ink focus:bg-white focus:outline-none disabled:bg-paper-2/60 disabled:text-ink-2';
 
-function StepTitle({ n, title }: { n: number; title: string }) {
+type Step = 1 | 2 | 3;
+
+/**
+ * One checkout step. Only the step in progress is open; finished steps fold into a short
+ * summary with "Change"; later steps show just their title (like Shopify's and Apple's checkouts).
+ */
+function StepShell({
+  n,
+  title,
+  state,
+  summary,
+  onChange,
+  headerExtra,
+  keepMounted = false,
+  children,
+}: {
+  n: Step;
+  title: string;
+  state: 'open' | 'done' | 'upcoming';
+  summary?: React.ReactNode;
+  /** Re-open a finished step. Left out once the order exists. */
+  onChange?: () => void;
+  headerExtra?: React.ReactNode;
+  /** Keep the content (the card form) alive while another step is open, so a typed card isn't lost. */
+  keepMounted?: boolean;
+  children: React.ReactNode;
+}) {
+  const open = state === 'open';
+  const done = state === 'done';
   return (
-    <h2 className="flex items-center gap-3 font-display text-2xl">
-      <span className="grid size-7 place-items-center rounded-full bg-ink font-mono text-xs text-paper">{n}</span>
-      {title}
-    </h2>
+    <section
+      id={`checkout-step-${n}`}
+      aria-labelledby={`checkout-step-${n}-title`}
+      className={cn(
+        'scroll-mt-28 rounded-[4px] border px-5 py-5 transition-colors sm:px-7 sm:py-6',
+        open ? 'border-ink/30 bg-white/55' : 'border-line',
+      )}
+    >
+      <div className="flex items-center justify-between gap-4">
+        <h2
+          id={`checkout-step-${n}-title`}
+          tabIndex={-1}
+          className={cn('flex items-center gap-3 font-display text-[1.375rem] leading-tight outline-none sm:text-2xl', state === 'upcoming' && 'text-ink-3')}
+        >
+          <span
+            className={cn(
+              'grid size-7 shrink-0 place-items-center rounded-full font-mono text-xs',
+              done ? 'bg-leaf text-paper' : open ? 'bg-ink text-paper' : 'border border-line-2 text-ink-3',
+            )}
+          >
+            {done ? <IconCheck size={15} /> : n}
+          </span>
+          {title}
+        </h2>
+        {done && onChange ? (
+          <button
+            type="button"
+            onClick={onChange}
+            aria-label={`Change ${title.toLowerCase()}`}
+            className="text-sm font-medium text-ink underline underline-offset-4 hover:text-leaf"
+          >
+            Change
+          </button>
+        ) : (
+          open && headerExtra
+        )}
+      </div>
+      {done && summary && <div className="mt-3 space-y-0.5 pl-10 text-[0.9375rem] text-ink-2">{summary}</div>}
+      {(open || keepMounted) && <div className={open ? 'mt-6' : 'hidden'}>{children}</div>}
+    </section>
   );
 }
+
+function detailsProblems(form: { fullName: string; email: string; phone: string; company: string; abn: string }, isBusiness: boolean) {
+  const e: Record<string, string> = {};
+  if (!form.fullName.trim()) e.fullName = 'Please enter your name';
+  if (!/^\S+@\S+\.\S+$/.test(form.email)) e.email = 'Please enter a valid email';
+  if (!isAustralianPhone(form.phone)) e.phone = 'Please enter an Australian number, e.g. 0412 345 678';
+  if (isBusiness && form.company.trim().length < 2) e.company = 'Please enter your business name';
+  if (isBusiness && form.abn.trim() && !isValidAbn(form.abn)) e.abn = 'An ABN is 11 digits – please check it';
+  return e;
+}
+
+function deliveryProblems(form: { line1: string; suburb: string; state: string; postcode: string }) {
+  const e: Record<string, string> = {};
+  if (form.line1.trim().length < 3) e.line1 = 'Please enter your street address';
+  if (form.suburb.trim().length < 2) e.suburb = 'Please enter your suburb';
+  if (!form.state) e.state = 'Please choose your state';
+  if (!isAustralianPostcode(form.postcode)) e.postcode = 'Please enter a 4-digit postcode';
+  return e;
+}
+
+const isEmpty = (e: Record<string, string>) => Object.keys(e).length === 0;
 
 /** Saves what the order page needs to show the receipt (also after a bank's 3-D Secure redirect). */
 function remember(placed: Placed, lines: CheckoutRequest['lines']) {
@@ -115,12 +181,19 @@ function remember(placed: Placed, lines: CheckoutRequest['lines']) {
   }
 }
 
-export function CheckoutForm() {
+/**
+ * customer: the signed-in customer (details filled in, order goes on their account).
+ * accounts: sign-in is available (the API is connected); off on previews without the API.
+ */
+export function CheckoutForm({ customer = null, accounts = false }: { customer?: CustomerMe | null; accounts?: boolean }) {
   const { lines, totals } = useCart();
   const t = totals(ZONE.id);
   const hasSubscription = lines.some((l) => l.purchase === 'subscription');
+  const account = { customer, accounts: accounts && isGoogleSignInOn() };
+  // Signing in mid-checkout re-mounts the form so it fills in the account's details.
+  const key = customer?.id ?? 'guest';
 
-  if (!stripePromise || lines.length === 0 || t.total.amount <= 0) return <CheckoutSteps cardPayments={false} />;
+  if (!stripePromise || lines.length === 0 || t.total.amount <= 0) return <CheckoutSteps key={key} cardPayments={false} {...account} />;
 
   return (
     <Elements
@@ -135,7 +208,7 @@ export function CheckoutForm() {
         fonts: FONTS,
       }}
     >
-      <CheckoutSteps cardPayments />
+      <CheckoutSteps key={key} cardPayments {...account} />
     </Elements>
   );
 }
@@ -150,19 +223,19 @@ function StripeBridge({ apiRef }: { apiRef: React.RefObject<StripeApi | null> })
   return null;
 }
 
-function CheckoutSteps({ cardPayments }: { cardPayments: boolean }) {
+function CheckoutSteps({ cardPayments, customer, accounts }: { cardPayments: boolean; customer: CustomerMe | null; accounts: boolean }) {
   const router = useRouter();
   const { lines, totals, clear } = useCart();
   const stripeApi = useRef<StripeApi | null>(null);
   const [form, setForm] = useState({
-    fullName: '',
-    email: '',
-    phone: '',
-    line1: '',
-    suburb: '',
-    state: '' as AustralianState | '',
-    postcode: '',
-    directions: '',
+    fullName: customer?.fullName ?? '',
+    email: customer?.email ?? '',
+    phone: customer?.phone ?? '',
+    line1: customer?.address?.line1 ?? '',
+    suburb: customer?.address?.suburb ?? '',
+    state: (customer?.address?.state ?? '') as AustralianState | '',
+    postcode: customer?.address?.postcode ?? '',
+    directions: customer?.address?.directions ?? '',
     gift: '',
     company: '',
     abn: '',
@@ -177,8 +250,38 @@ function CheckoutSteps({ cardPayments }: { cardPayments: boolean }) {
   /** Set once the order exists. A declined card is retried against the same order. */
   const [placed, setPlaced] = useState<Placed | null>(null);
 
+  // Signed in with everything saved: skip straight to what's missing (like Amazon's checkout).
+  const [step, setStep] = useState<Step>(() => {
+    if (!customer || !isEmpty(detailsProblems(form, false))) return 1;
+    return isEmpty(deliveryProblems(form)) ? 3 : 2;
+  });
+  const [reached, setReached] = useState<Step>(step);
+  const goTo = (n: Step) => {
+    setServerError(null);
+    setStep(n);
+    setReached((r) => (n > r ? n : r));
+  };
+
+  // Moving to another step: scroll only if its title is out of view (so the finished steps above stay
+  // in sight when they can), and put the cursor in its first field.
+  const firstRender = useRef(true);
+  useEffect(() => {
+    if (firstRender.current) {
+      firstRender.current = false;
+      return;
+    }
+    const el = document.getElementById(`checkout-step-${step}`);
+    if (!el) return;
+    const top = el.getBoundingClientRect().top;
+    if (top < 96 || top > window.innerHeight - 240) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    const field = el.querySelector<HTMLElement>('input:not([type="checkbox"]):not([readonly]), select');
+    (field ?? document.getElementById(`checkout-step-${step}-title`))?.focus({ preventScroll: true });
+  }, [step]);
+
   const t = totals(ZONE.id);
   const hasSubscription = lines.some((l) => l.purchase === 'subscription');
+  /** Subscriptions are managed from the account, so they need sign-in first. */
+  const needsSignIn = accounts && hasSubscription && !customer;
   const set = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) =>
     setForm((f) => ({ ...f, [k]: e.target.value }));
 
@@ -194,19 +297,23 @@ function CheckoutSteps({ cardPayments }: { cardPayments: boolean }) {
     );
   }
 
-  const validate = () => {
-    const e: Record<string, string> = {};
-    if (!form.fullName.trim()) e.fullName = 'Please enter your name';
-    if (!/^\S+@\S+\.\S+$/.test(form.email)) e.email = 'Please enter a valid email';
-    if (!isAustralianPhone(form.phone)) e.phone = 'Please enter an Australian number, e.g. 0412 345 678';
-    if (form.line1.trim().length < 3) e.line1 = 'Please enter your street address';
-    if (form.suburb.trim().length < 2) e.suburb = 'Please enter your suburb';
-    if (!form.state) e.state = 'Please choose your state';
-    if (!isAustralianPostcode(form.postcode)) e.postcode = 'Please enter a 4-digit postcode';
-    if (isBusiness && form.company.trim().length < 2) e.company = 'Please enter your business name';
-    if (isBusiness && form.abn.trim() && !isValidAbn(form.abn)) e.abn = 'An ABN is 11 digits – please check it';
+  const showProblems = (n: Step, e: Record<string, string>) => {
     setErrors(e);
-    return Object.keys(e).length === 0;
+    requestAnimationFrame(() =>
+      document.querySelector(`#checkout-step-${n} [data-error="true"]`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }),
+    );
+  };
+
+  const continueFrom = (n: 1 | 2) => {
+    setServerError(null);
+    if (n === 1 && needsSignIn) {
+      setServerError('Please continue with Google first: subscriptions are managed from your account.');
+      return;
+    }
+    const e = n === 1 ? detailsProblems(form, isBusiness) : deliveryProblems(form);
+    if (!isEmpty(e)) return showProblems(n, e);
+    setErrors({});
+    goTo(n === 1 ? 2 : 3);
   };
 
   const buildBody = (): CheckoutRequest => ({
@@ -225,12 +332,21 @@ function CheckoutSteps({ cardPayments }: { cardPayments: boolean }) {
     business: isBusiness ? { companyName: form.company.trim(), abn: form.abn.replace(/\s/g, '') || undefined, invoice: wantsInvoice } : undefined,
   });
 
-  const submit = async (ev: React.FormEvent) => {
-    ev.preventDefault();
+  const pay = async () => {
     setServerError(null);
-    if (!placed && !validate()) {
-      document.querySelector('[data-error="true"]')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      return;
+    if (needsSignIn) return goTo(1);
+    if (!placed) {
+      // Saved details can be out of date: check both steps again before creating anything.
+      const d = detailsProblems(form, isBusiness);
+      if (!isEmpty(d)) {
+        goTo(1);
+        return showProblems(1, d);
+      }
+      const a = deliveryProblems(form);
+      if (!isEmpty(a)) {
+        goTo(2);
+        return showProblems(2, a);
+      }
     }
     setSubmitting(true);
     const api = stripeApi.current;
@@ -291,6 +407,23 @@ function CheckoutSteps({ cardPayments }: { cardPayments: boolean }) {
     }
   };
 
+  // Enter in a field does what the open step's button says.
+  const submit = (ev: React.FormEvent) => {
+    ev.preventDefault();
+    if (step === 3) void pay();
+    else continueFrom(step);
+  };
+
+  const stateOf = (n: Step) => (n === step ? 'open' : n < step ? 'done' : 'upcoming') as 'open' | 'done' | 'upcoming';
+  /** Once the order exists only the card can change. */
+  const change = (n: Step) => (placed ? undefined : () => goTo(n));
+
+  const errorNote = serverError && (
+    <p className="rounded-[3px] border border-cherry/40 bg-cherry-2/60 px-4 py-3 text-sm text-cherry" role="alert">
+      {serverError}
+    </p>
+  );
+
   const summary = (
     <div>
       <ul className="divide-y divide-line">
@@ -345,6 +478,8 @@ function CheckoutSteps({ cardPayments }: { cardPayments: boolean }) {
     </div>
   );
 
+  const deliveryFee = t.deliveryFee.amount === 0 ? 'Free' : formatMoney(ZONE.fee);
+
   return (
     <form onSubmit={submit} noValidate className="grid gap-10 lg:grid-cols-12 lg:gap-14">
       {/* Mobile summary toggle */}
@@ -361,107 +496,184 @@ function CheckoutSteps({ cardPayments }: { cardPayments: boolean }) {
         {summaryOpen && <div className="px-1 pt-2">{summary}</div>}
       </div>
 
-      <div className="space-y-12 lg:col-span-7">
-        <p className="flex items-start gap-2.5 rounded-[3px] bg-leaf-3/50 px-4 py-3 text-sm text-ink-2">
-          <IconCheck size={17} className="mt-0.5 shrink-0 text-leaf" />
-          <span>
-            <strong className="font-medium text-ink">No account needed.</strong> Check out as a guest – we only ask for what we need to deliver
-            your coffee.
-          </span>
-        </p>
-
-        {/* Once the order exists, the details are fixed; only the card can change. */}
-        <fieldset disabled={!!placed} className="space-y-12">
-          <section className="space-y-5">
-            <StepTitle n={1} title="Your details" />
-            <Field label="Full name" error={errors.fullName}>
-              <input className={INPUT} value={form.fullName} onChange={set('fullName')} autoComplete="name" data-error={!!errors.fullName} />
-            </Field>
-            <div className="grid gap-5 sm:grid-cols-2">
-              <Field label="Mobile" hint="For delivery updates" error={errors.phone}>
-                <input
-                  className={INPUT}
-                  value={form.phone}
-                  onChange={set('phone')}
-                  type="tel"
-                  inputMode="tel"
-                  autoComplete="tel"
-                  placeholder="04xx xxx xxx"
-                  data-error={!!errors.phone}
-                />
-              </Field>
-              <Field label="Email" hint="For your receipt" error={errors.email}>
-                <input
-                  className={INPUT}
-                  value={form.email}
-                  onChange={set('email')}
-                  type="email"
-                  autoComplete="email"
-                  inputMode="email"
-                  data-error={!!errors.email}
-                />
-              </Field>
-            </div>
-
-            {/* Business purchase: off by default, so home buyers never see these fields */}
-            <div className="rounded-[3px] border border-line-2">
-              <label className="flex cursor-pointer items-start gap-3 px-4 py-3.5">
-                <input
-                  type="checkbox"
-                  checked={isBusiness}
-                  onChange={(e) => setIsBusiness(e.target.checked)}
-                  className="mt-0.5 size-[1.15rem] shrink-0 accent-ink"
-                />
-                <span>
-                  <span className="block font-medium">This is a business purchase</span>
-                  <span className="block text-sm text-ink-3">Add your business name and ABN and get a tax invoice.</span>
-                </span>
-              </label>
+      <div className="space-y-4 lg:col-span-7">
+        {/* 1. Your details */}
+        <StepShell
+          n={1}
+          title="Your details"
+          state={stateOf(1)}
+          onChange={change(1)}
+          summary={
+            <>
+              <p className="font-medium text-ink">{form.fullName}</p>
+              <p>
+                {form.email} · {form.phone}
+              </p>
               {isBusiness && (
-                <div className="grid gap-5 border-t border-line px-4 pb-4 pt-4 sm:grid-cols-2">
-                  <Field label="Business name" error={errors.company} className="sm:col-span-2">
-                    <input className={INPUT} value={form.company} onChange={set('company')} autoComplete="organization" data-error={!!errors.company} />
-                  </Field>
-                  <Field label="ABN" hint="Optional · 11 digits" error={errors.abn}>
+                <p>
+                  {form.company}
+                  {form.abn.trim() ? ` · ABN ${form.abn.trim()}` : ''}
+                  {wantsInvoice ? ' · tax invoice by email' : ''}
+                </p>
+              )}
+            </>
+          }
+        >
+          <div className="space-y-5">
+            {customer ? (
+              <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-ink-2">
+                <IconCheck size={17} className="shrink-0 text-leaf" />
+                <span>
+                  Signed in as <strong className="font-medium text-ink">{customer.email}</strong>
+                </span>
+                {!placed && (
+                  <SignOutButton to="/checkout" className="text-ink underline underline-offset-2">
+                    Not you?
+                  </SignOutButton>
+                )}
+              </p>
+            ) : (
+              accounts &&
+              (needsSignIn ? (
+                <div className="rounded-[3px] border border-leaf/40 bg-leaf-3/50 px-4 py-4">
+                  <p className="font-medium text-ink">Sign in to start your subscription</p>
+                  <p className="mt-1 text-sm text-ink-2">
+                    Your subscription lives in your account, so you can skip, pause or cancel it yourself. One click with Google – no password.
+                  </p>
+                  <div className="mt-3">
+                    <GoogleSignIn />
+                  </div>
+                </div>
+              ) : (
+                <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 border-b border-line pb-5">
+                  <p className="text-sm text-ink-2">
+                    <strong className="block font-medium text-ink">Have an account?</strong>
+                    Sign in to fill this in. Or carry on as a guest.
+                  </p>
+                  <div className="w-full sm:w-auto sm:min-w-[15rem]">
+                    <GoogleSignIn />
+                  </div>
+                </div>
+              ))
+            )}
+
+            {!needsSignIn && (
+              <>
+                <Field label="Full name" error={errors.fullName}>
+                  <input className={INPUT} value={form.fullName} onChange={set('fullName')} autoComplete="name" data-error={!!errors.fullName} />
+                </Field>
+                <div className="grid gap-5 sm:grid-cols-2">
+                  <Field label="Mobile" hint="For delivery updates" error={errors.phone}>
                     <input
                       className={INPUT}
-                      value={form.abn}
-                      onChange={set('abn')}
-                      inputMode="numeric"
-                      placeholder="e.g. 51 824 753 556"
-                      data-error={!!errors.abn}
+                      value={form.phone}
+                      onChange={set('phone')}
+                      type="tel"
+                      inputMode="tel"
+                      autoComplete="tel"
+                      placeholder="04xx xxx xxx"
+                      data-error={!!errors.phone}
                     />
                   </Field>
-                  <label className="flex items-center gap-3 self-end pb-3 text-sm sm:pb-3.5">
+                  <Field label="Email" hint={customer ? 'From your account' : 'For your receipt'} error={errors.email}>
+                    <input
+                      className={INPUT}
+                      value={form.email}
+                      onChange={set('email')}
+                      type="email"
+                      autoComplete="email"
+                      inputMode="email"
+                      readOnly={Boolean(customer)}
+                      data-error={!!errors.email}
+                    />
+                  </Field>
+                </div>
+
+                {/* Business purchase: off by default, so home buyers never see these fields */}
+                <div className="rounded-[3px] border border-line-2">
+                  <label className="flex cursor-pointer items-start gap-3 px-4 py-3.5">
                     <input
                       type="checkbox"
-                      checked={wantsInvoice}
-                      onChange={(e) => setWantsInvoice(e.target.checked)}
-                      className="size-[1.1rem] accent-ink"
+                      checked={isBusiness}
+                      onChange={(e) => setIsBusiness(e.target.checked)}
+                      className="mt-0.5 size-[1.15rem] shrink-0 accent-ink"
                     />
-                    Email me a tax invoice
+                    <span>
+                      <span className="block font-medium">This is a business purchase</span>
+                      <span className="block text-sm text-ink-3">Add your business name and ABN and get a tax invoice.</span>
+                    </span>
                   </label>
-                  <p className="text-sm text-ink-3 sm:col-span-2">
-                    Buying every month?{' '}
-                    <Link href="/wholesale" className="font-medium text-ink underline underline-offset-2">
-                      Apply for wholesale prices
-                    </Link>
-                    .
-                  </p>
+                  {isBusiness && (
+                    <div className="grid gap-5 border-t border-line px-4 pb-4 pt-4 sm:grid-cols-2">
+                      <Field label="Business name" error={errors.company} className="sm:col-span-2">
+                        <input className={INPUT} value={form.company} onChange={set('company')} autoComplete="organization" data-error={!!errors.company} />
+                      </Field>
+                      <Field label="ABN" hint="Optional · 11 digits" error={errors.abn}>
+                        <input
+                          className={INPUT}
+                          value={form.abn}
+                          onChange={set('abn')}
+                          inputMode="numeric"
+                          placeholder="e.g. 51 824 753 556"
+                          data-error={!!errors.abn}
+                        />
+                      </Field>
+                      <label className="flex items-center gap-3 self-end pb-3 text-sm sm:pb-3.5">
+                        <input
+                          type="checkbox"
+                          checked={wantsInvoice}
+                          onChange={(e) => setWantsInvoice(e.target.checked)}
+                          className="size-[1.1rem] accent-ink"
+                        />
+                        Email me a tax invoice
+                      </label>
+                      <p className="text-sm text-ink-3 sm:col-span-2">
+                        Buying every month?{' '}
+                        <Link href="/wholesale" className="font-medium text-ink underline underline-offset-2">
+                          Apply for wholesale prices
+                        </Link>
+                        .
+                      </p>
+                    </div>
+                  )}
                 </div>
-              )}
-            </div>
-          </section>
+              </>
+            )}
 
-          <section className="space-y-5">
-            <StepTitle n={2} title="Delivery" />
+            {step === 1 && errorNote}
+            <button type="submit" disabled={needsSignIn} className={buttonClass('primary', 'lg', 'w-full sm:w-auto')}>
+              {needsSignIn ? 'Sign in above to continue' : 'Continue to delivery'}
+            </button>
+          </div>
+        </StepShell>
+
+        {/* 2. Delivery */}
+        <StepShell
+          n={2}
+          title="Delivery"
+          state={stateOf(2)}
+          onChange={change(2)}
+          summary={
+            <>
+              <p className="text-ink">
+                {form.line1}, {form.suburb} {form.state} {form.postcode}
+              </p>
+              <p>
+                {ZONE.name} · {deliveryFee}
+              </p>
+              {form.directions.trim() && <p className="text-ink-3">Note: {form.directions.trim()}</p>}
+              {showGift && form.gift.trim() && <p className="text-ink-3">Gift note added</p>}
+            </>
+          }
+        >
+          <div className="space-y-5">
             <div className="flex items-start justify-between gap-4 rounded-[3px] border border-ink bg-white/60 px-4 py-3.5">
               <span>
                 <span className="block font-medium">{ZONE.name}</span>
                 <span className="mt-0.5 block text-sm text-ink-3">{ZONE.detail}</span>
                 <span className="mt-2 block font-mono text-[0.6875rem] uppercase tracking-[0.08em] text-leaf">{ZONE.eta}</span>
               </span>
-              <span className="tabular shrink-0 text-sm">{t.deliveryFee.amount === 0 ? 'Free' : formatMoney(ZONE.fee)}</span>
+              <span className="tabular shrink-0 text-sm">{deliveryFee}</span>
             </div>
 
             <div className="grid gap-5 sm:grid-cols-6">
@@ -536,55 +748,54 @@ function CheckoutSteps({ cardPayments }: { cardPayments: boolean }) {
                 />
               )}
             </div>
-          </section>
-        </fieldset>
 
-        <section className="space-y-5">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <StepTitle n={3} title="Payment" />
-            <CardMarks />
+            {step === 2 && errorNote}
+            <button type="submit" className={buttonClass('primary', 'lg', 'w-full sm:w-auto')}>
+              Continue to payment
+            </button>
           </div>
-          {cardPayments ? (
-            <>
-              <StripeBridge apiRef={stripeApi} />
-              <div className="rounded-[3px] border border-line-2 bg-white/60 p-4">
-                <PaymentElement options={{ layout: 'tabs' }} />
-              </div>
-              <p className="flex items-start gap-2 text-sm text-ink-3">
-                <IconCheck size={16} className="mt-0.5 shrink-0 text-leaf" />
-                Paid securely through Stripe. We never see or store your card number.
+        </StepShell>
+
+        {/* 3. Payment */}
+        <StepShell n={3} title="Payment" state={stateOf(3)} headerExtra={<CardMarks />} keepMounted={reached === 3}>
+          <div className="space-y-5">
+            {cardPayments ? (
+              <>
+                <div className="rounded-[3px] border border-line-2 bg-white/60 p-4">
+                  <PaymentElement options={{ layout: 'tabs', defaultValues: { billingDetails: { address: { country: 'AU' } } } }} />
+                </div>
+                <p className="flex items-start gap-2 text-sm text-ink-3">
+                  <IconCheck size={16} className="mt-0.5 shrink-0 text-leaf" />
+                  Paid securely through Stripe. We never see or store your card number.
+                </p>
+              </>
+            ) : (
+              <p className="rounded-[3px] border border-dashed border-line-2 px-4 py-3.5 text-sm text-ink-2">
+                Card payment is switched off in this preview, so you can place a test order without paying.
               </p>
-            </>
-          ) : (
-            <p className="rounded-[3px] border border-dashed border-line-2 px-4 py-3.5 text-sm text-ink-2">
-              Card payment is switched off in this preview, so you can place a test order without paying.
-            </p>
-          )}
-        </section>
+            )}
 
-        {serverError && (
-          <p className="rounded-[3px] border border-cherry/40 bg-cherry-2/60 px-4 py-3 text-sm text-cherry" role="alert">
-            {serverError}
-          </p>
-        )}
-
-        <div className="border-t border-line pt-8">
-          <button type="submit" disabled={submitting} className={buttonClass('primary', 'lg', 'w-full justify-between')}>
-            <span>{submitting ? 'Placing your order…' : cardPayments ? (placed ? 'Try again' : 'Pay now') : 'Place order'}</span>
-            <span className="tabular">{formatMoney(placed?.order.total ?? t.total)}</span>
-          </button>
-          <p className="mt-3 text-center text-xs text-ink-3">
-            By placing your order you agree to our{' '}
-            <Link href="/terms" className="underline">
-              terms
-            </Link>{' '}
-            and{' '}
-            <Link href="/privacy" className="underline">
-              privacy policy
-            </Link>
-            .
-          </p>
-        </div>
+            {step === 3 && errorNote}
+            <div className="border-t border-line pt-5">
+              <button type="submit" disabled={submitting} className={buttonClass('primary', 'lg', 'w-full justify-between')}>
+                <span>{submitting ? 'Placing your order…' : cardPayments ? (placed ? 'Try again' : 'Pay now') : 'Place order'}</span>
+                <span className="tabular">{formatMoney(placed?.order.total ?? t.total)}</span>
+              </button>
+              <p className="mt-3 text-center text-xs text-ink-3">
+                By placing your order you agree to our{' '}
+                <Link href="/terms" className="underline">
+                  terms
+                </Link>{' '}
+                and{' '}
+                <Link href="/privacy" className="underline">
+                  privacy policy
+                </Link>
+                .
+              </p>
+            </div>
+          </div>
+        </StepShell>
+        {cardPayments && <StripeBridge apiRef={stripeApi} />}
       </div>
 
       <aside className="hidden lg:col-span-5 lg:block">

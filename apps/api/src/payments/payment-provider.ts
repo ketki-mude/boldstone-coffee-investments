@@ -46,11 +46,31 @@ export interface PaymentIntentResult {
 }
 
 export interface WebhookResult {
+  /** Our payment reference (PaymentIntent id). */
   reference: string;
-  status: 'SUCCEEDED' | 'FAILED';
+  /** REFUNDED covers full and part refunds; refundedAmount says how much in total. */
+  status: 'SUCCEEDED' | 'FAILED' | 'REFUNDED';
   /** Card saved for future renewals (Stripe pm_…), when the customer agreed to it. */
   savedMethodToken?: string;
+  /** For REFUNDED: everything refunded so far, in minor units. */
+  refundedAmount?: number;
   raw: Record<string, unknown>;
+}
+
+export interface RefundResult {
+  refundId: string;
+  status: string;
+}
+
+/** What happened when we tried to call off an unpaid payment. */
+export type CancelOutcome = 'cancelled' | 'already-paid' | 'not-cancellable';
+
+export interface CardSetup {
+  /** For the browser's card form (Stripe SetupIntent client secret). */
+  clientSecret: string;
+  /** Our reference for the setup (SetupIntent id). */
+  reference: string;
+  providerCustomerId: string;
 }
 
 /** A verified webhook event that doesn't change any payment (we acknowledge it and move on). */
@@ -73,4 +93,12 @@ export interface PaymentProvider {
   handleWebhook(rawBody: Buffer | undefined, signature: string | undefined): Promise<WebhookResult | typeof IGNORED_EVENT>;
   /** Charge a subscription renewal on the saved card. Throws if the charge can't be made. */
   chargeSavedMethod(subscription: SubscriptionChargeContext, order: PaymentOrderContext): Promise<PaymentIntentResult>;
+  /** Send money back (full or part). idempotencyKey stops a double click refunding twice. */
+  refund(reference: string, amount: number, idempotencyKey: string): Promise<RefundResult>;
+  /** Call off a payment that hasn't gone through (unpaid checkout expiring). */
+  cancelPayment(reference: string): Promise<CancelOutcome>;
+  /** Start saving a new card for renewals (customer's "Update card"). */
+  startCardSetup(customer: PaymentOrderContext['customer']): Promise<CardSetup>;
+  /** After the browser confirmed the setup: check it belongs to this customer and return the saved card token. */
+  finishCardSetup(reference: string, providerCustomerId: string): Promise<string>;
 }

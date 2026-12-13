@@ -2,8 +2,11 @@ import { BadRequestException, Injectable, Logger } from '@nestjs/common';
 import Stripe from 'stripe';
 import { formatMoney } from '@boldstone/shared';
 import {
+  type CancelOutcome,
+  type CardSetup,
   IGNORED_EVENT,
   type PaymentIntentResult,
+  type RefundResult,
   type PaymentOrderContext,
   type PaymentProvider,
   type SubscriptionChargeContext,
@@ -129,10 +132,64 @@ export class StripePaymentProvider implements PaymentProvider {
           },
         };
       }
+      case 'charge.refunded': {
+        // Covers refunds from our admin and from the Stripe Dashboard (full or part).
+        const charge = event.data.object;
+        const pi = charge.payment_intent;
+        if (!pi) return IGNORED_EVENT;
+        return {
+          reference: typeof pi === 'string' ? pi : pi.id,
+          status: 'REFUNDED',
+          refundedAmount: charge.amount_refunded,
+          raw: { event: event.id, type: event.type, amountRefunded: charge.amount_refunded, charge: charge.id },
+        };
+      }
       default:
         this.logger.debug(`Ignoring Stripe event ${event.type}`);
         return IGNORED_EVENT;
     }
+  }
+
+  async refund(reference: string, amount: number, idempotencyKey: string): Promise<RefundResult> {
+    const refund = await this.stripe.refunds.create(
+      { payment_intent: reference, amount, reason: 'requested_by_customer' },
+      { idempotencyKey },
+    );
+    return { refundId: refund.id, status: refund.status ?? 'pending' };
+  }
+
+  async cancelPayment(reference: string): Promise<CancelOutcome> {
+    const intent = await this.stripe.paymentIntents.retrieve(reference);
+    if (intent.status === 'succeeded' || intent.status === 'processing') return 'already-paid';
+    if (intent.status === 'canceled') return 'cancelled';
+    try {
+      await this.stripe.paymentIntents.cancel(reference, { cancellation_reason: 'abandoned' });
+      return 'cancelled';
+    } catch (err) {
+      this.logger.warn(`Could not cancel ${reference}: ${(err as Error).message}`);
+      return 'not-cancellable';
+    }
+  }
+
+  async startCardSetup(customer: PaymentOrderContext['customer']): Promise<CardSetup> {
+    const customerId = await this.ensureCustomer(customer);
+    const setup = await this.stripe.setupIntents.create({
+      customer: customerId,
+      usage: 'off_session',
+      automatic_payment_methods: { enabled: true },
+    });
+    if (!setup.client_secret) throw new Error('Stripe did not return a client secret');
+    return { clientSecret: setup.client_secret, reference: setup.id, providerCustomerId: customerId };
+  }
+
+  async finishCardSetup(reference: string, providerCustomerId: string): Promise<string> {
+    const setup = await this.stripe.setupIntents.retrieve(reference);
+    const owner = typeof setup.customer === 'string' ? setup.customer : setup.customer?.id;
+    if (owner !== providerCustomerId) throw new BadRequestException('This card setup belongs to someone else.');
+    if (setup.status !== 'succeeded' || !setup.payment_method) {
+      throw new BadRequestException('The card was not saved. Please try again.');
+    }
+    return typeof setup.payment_method === 'string' ? setup.payment_method : setup.payment_method.id;
   }
 
   private async ensureCustomer(customer: PaymentOrderContext['customer']): Promise<string> {

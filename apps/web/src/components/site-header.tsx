@@ -6,7 +6,9 @@ import { useEffect, useState } from "react";
 import { FREE_DELIVERY_THRESHOLD, company, formatMoney } from "@boldstone/shared";
 import { useCart } from "@/lib/cart";
 import { cn, telHref } from "@/lib/format";
-import { IconBag, IconClose, IconMenu } from "./icons";
+import { ACCOUNT_LINKS, AccountMenu, useAccountName } from "./account-menu";
+import { SignOutButton } from "./google-sign-in";
+import { IconBag, IconClose, IconMenu, IconUser } from "./icons";
 import { Wordmark } from "./wordmark";
 
 /** Three doors: buy coffee, buy for a business, read the story. Everything else is one tap deeper or in the footer. */
@@ -26,11 +28,14 @@ const MORE = [
   { href: "/contact", label: "Contact" },
 ];
 
-export function SiteHeader() {
+/** accounts: sign-in exists (off on previews without the API). Who is signed in is read in the browser. */
+export function SiteHeader({ accounts = false }: { accounts?: boolean }) {
   const pathname = usePathname();
   const { count, open } = useCart();
   const [menuOpen, setMenuOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
+  // First name from a harmless flag cookie set at sign-in; the real session cookie is hidden from scripts.
+  const name = useAccountName();
 
   useEffect(() => setMenuOpen(false), [pathname]);
 
@@ -104,6 +109,20 @@ export function SiteHeader() {
           </nav>
 
           <div className="flex items-center gap-1 sm:gap-2">
+            {accounts && (
+              <>
+                <div className="hidden sm:block">
+                  <AccountMenu name={name} />
+                </div>
+                <Link
+                  href={name === null ? "/account/sign-in" : "/account"}
+                  className="inline-flex size-11 items-center justify-center rounded-[3px] text-ink hover:bg-ink/5 sm:hidden"
+                  aria-label={name === null ? "Sign in" : `Your account${name ? `, ${name}` : ""}`}
+                >
+                  <IconUser size={21} />
+                </Link>
+              </>
+            )}
             <button
               type="button"
               onClick={open}
@@ -188,6 +207,35 @@ export function SiteHeader() {
                 </li>
               ))}
             </ul>
+            {accounts && (
+              <div className="mt-6 rounded-[4px] border border-line p-4">
+                {name === null ? (
+                  <Link href="/account/sign-in" className="flex items-center gap-2.5 text-[1.0625rem] font-medium text-ink">
+                    <IconUser size={20} />
+                    Sign in
+                  </Link>
+                ) : (
+                  <>
+                    <p className="flex items-center gap-2.5 text-[1.0625rem] font-medium text-ink">
+                      <IconUser size={20} />
+                      {name ? `Hi, ${name}` : "Your account"}
+                    </p>
+                    <ul className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2.5">
+                      {ACCOUNT_LINKS.map((l) => (
+                        <li key={l.href}>
+                          <Link href={l.href} className="text-[0.9375rem] text-ink-2 hover:text-ink">
+                            {l.label === "Overview" ? "Your account" : l.label}
+                          </Link>
+                        </li>
+                      ))}
+                      <li>
+                        <SignOutButton className="text-[0.9375rem] text-ink-3 hover:text-ink" />
+                      </li>
+                    </ul>
+                  </>
+                )}
+              </div>
+            )}
             <ul className="mt-6 space-y-3">
               {MORE.map((item) => (
                 <li key={item.href}>

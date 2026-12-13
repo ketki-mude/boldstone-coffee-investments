@@ -34,7 +34,7 @@ echo "Smoke test → $BASE"
 
 req GET /health;                         check "GET /health" 200 "$STATUS" "$(jq -c '{status,db,jobs}' <<<"$BODY")"
 req GET /products;                       check "GET /products" 200 "$STATUS" "$(jq -r 'length' <<<"$BODY") products"
-req GET /products/kyenjojo-estate;       check "GET /products/:slug" 200 "$STATUS" "$(jq -c '[.name, (.variants|map({sku,stock}))]' <<<"$BODY")"
+req GET /products/legacy-coffee-estate;  check "GET /products/:slug" 200 "$STATUS" "$(jq -c '[.name, (.variants|map({sku,stock}))]' <<<"$BODY")"
 req GET /products/no-such-coffee;        check "GET /products/:slug (unknown → 404)" 404 "$STATUS"
 req GET /lots;                           check "GET /lots" 200 "$STATUS" "$(jq -c 'map(.status)' <<<"$BODY")"
 req GET "/lots?species=arabica";         check "GET /lots?species=arabica" 200 "$STATUS" "$(jq -c 'map(.code)' <<<"$BODY")"
@@ -51,15 +51,17 @@ BEFORE_TOR=$(stock_of BS-TOR-250)
 
 CHECKOUT='{
   "lines": [
-    {"key":"a","productSlug":"legacy-coffee-estate","sku":"BS-KYE-500","grind":"ground","quantity":2,"purchase":"subscription","frequency":"monthly"},
+    {"key":"a","productSlug":"legacy-coffee-estate","sku":"BS-KYE-500","grind":"ground","quantity":2,"purchase":"one-time"},
     {"key":"b","productSlug":"tooro-house-blend","sku":"BS-TOR-250","grind":"whole-bean","quantity":1,"purchase":"one-time"}
   ],
   "customer": {"fullName":"Smoke Test","email":"smoke@example.com","phone":"0412 345 678"},
   "delivery": {"zone":"australia","line1":"12 Smith Street","suburb":"Fitzroy","state":"VIC","postcode":"3065"},
   "payment": "card"
 }'
-req POST /checkout "$CHECKOUT";          check "POST /checkout" 201 "$STATUS" "$(jq -c '{orderNumber,status,total,subscription}' <<<"$BODY")"
+req POST /checkout "$CHECKOUT";          check "POST /checkout (guest, one-off)" 201 "$STATUS" "$(jq -c '{orderNumber,status,total}' <<<"$BODY")"
 ORDER_NUMBER=$(jq -r '.orderNumber' <<<"$BODY")
+GUEST_SUB=$(jq -c '.lines[0].purchase = "subscription" | .lines[0].frequency = "monthly"' <<<"$CHECKOUT")
+req POST /checkout "$GUEST_SUB";         check "POST /checkout (guest subscription → 401, sign in first)" 401 "$STATUS"
 echo "    nextStep: $(jq -r '.nextStep' <<<"$BODY")"
 
 AFTER_KYE=$(stock_of BS-KYE-500)
@@ -86,6 +88,30 @@ req POST /payments/webhooks/manual '{}'; check "POST /payments/webhooks/manual (
 
 DOCS=$(curl -s -m 10 -o /dev/null -w '%{http_code}' "${API_URL:-http://localhost:4000}/api/docs-json")
 check "GET /api/docs-json (OpenAPI)" 200 "$DOCS"
+
+# Back office (optional): SMOKE_STAFF_USER / SMOKE_STAFF_PASS for an Orders or Owner account,
+# SMOKE_VIEWER_USER / SMOKE_VIEWER_PASS for a Viewer account.
+staff_token() { # user pass → token
+  curl -s -m 10 -X POST -H 'content-type: application/json' \
+    -d "$(jq -nc --arg u "$1" --arg p "$2" '{username:$u,password:$p}')" "$BASE/admin/auth/login" | jq -r '.token // empty'
+}
+if [[ -n "${SMOKE_STAFF_USER:-}" && -n "${SMOKE_STAFF_PASS:-}" ]]; then
+  TOKEN=$(staff_token "$SMOKE_STAFF_USER" "$SMOKE_STAFF_PASS")
+  check "POST /admin/auth/login" "true" "$([[ -n "$TOKEN" ]] && echo true || echo false)"
+  S=$(curl -s -m 10 -o /dev/null -w '%{http_code}' -H "authorization: Bearer $TOKEN" "$BASE/admin/orders?tab=awaiting-payment")
+  check "GET /admin/orders" 200 "$S"
+  S=$(curl -s -m 10 -o /dev/null -w '%{http_code}' "$BASE/admin/orders")
+  check "GET /admin/orders without sign-in (→ 401)" 401 "$S"
+  S=$(curl -s -m 10 -o /dev/null -w '%{http_code}' -X POST -H "authorization: Bearer $TOKEN" -H 'content-type: application/json' \
+    -d '{"carrier":"Australia Post","trackingNumber":"SMOKE"}' "$BASE/admin/orders/$ORDER_NUMBER/ship")
+  check "POST /admin/orders/:n/ship (unpaid → 400)" 400 "$S"
+fi
+if [[ -n "${SMOKE_VIEWER_USER:-}" && -n "${SMOKE_VIEWER_PASS:-}" ]]; then
+  VTOKEN=$(staff_token "$SMOKE_VIEWER_USER" "$SMOKE_VIEWER_PASS")
+  S=$(curl -s -m 10 -o /dev/null -w '%{http_code}' -X POST -H "authorization: Bearer $VTOKEN" -H 'content-type: application/json' \
+    -d "{\"numbers\":[\"$ORDER_NUMBER\"],\"to\":\"roasting\"}" "$BASE/admin/orders/move")
+  check "Viewer can't change orders (→ 403)" 403 "$S"
+fi
 
 echo
 echo "Order placed: $ORDER_NUMBER"

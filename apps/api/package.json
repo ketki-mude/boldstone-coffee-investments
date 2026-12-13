@@ -2,7 +2,7 @@
   "name": "@boldstone/api",
   "version": "0.1.0",
   "private": true,
-  "description": "Boldstone API — catalog, inventory ledger, checkout, subscriptions, green lots, inquiries",
+  "description": "Boldstone API \u2014 catalog, inventory ledger, checkout, subscriptions, green lots, inquiries",
   "scripts": {
     "start:dev": "nest start --watch",
     "build": "prisma generate && nest build",
@@ -18,7 +18,10 @@
     "jobs:subscriptions": "npm run build:scripts && node dist-scripts/scripts/run-subscriptions.js",
     "smoke": "bash scripts/smoke.sh",
     "payments:confirm": "npm run build:scripts && node dist-scripts/scripts/confirm-payment.js",
-    "build:scripts": "rm -rf dist-scripts && tsc -p tsconfig.scripts.json"
+    "build:scripts": "rm -rf dist-scripts && tsc -p tsconfig.scripts.json",
+    "staff:add": "npm run build:scripts && node dist-scripts/scripts/staff-add.js",
+    "jobs:maintenance": "npm run build:scripts && node dist-scripts/scripts/run-maintenance.js",
+    "import:catalog": "npm run build:scripts && node dist-scripts/scripts/import-catalog.js"
   },
   "dependencies": {
     "@boldstone/shared": "*",
@@ -34,7 +37,10 @@
     "class-transformer": "^0.5.1",
     "class-validator": "^0.15.1",
     "dotenv": "^18.0.10",
+    "exceljs": "^4.4.0",
+    "google-auth-library": "^11.4.0",
     "ioredis": "^6.1.0",
+    "nodemailer": "^10.6.6",
     "pg": "^8.23.1",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.2",
@@ -44,6 +50,7 @@
     "@nestjs/cli": "^12.0.15",
     "@nestjs/testing": "^12.6.2",
     "@types/node": "^26.6.10",
+    "@types/nodemailer": "^8.0.2",
     "@types/pg": "^8.23.1",
     "prisma": "^7.10.1",
     "tsx": "^4.23.15",

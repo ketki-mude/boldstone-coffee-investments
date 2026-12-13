@@ -145,3 +145,42 @@ describe('StripePaymentProvider.handleWebhook', () => {
     await expect(provider.handleWebhook(body, undefined)).rejects.toThrow(/Missing Stripe signature/);
   });
 });
+
+describe('StripePaymentProvider refunds, cancels and card updates', () => {
+  function withStripe(over: Record<string, unknown>) {
+    const client = { webhooks: realStripe.webhooks, ...over } as unknown as Stripe;
+    return new StripePaymentProvider({ secretKey: 'sk_test_not_used', webhookSecret: WEBHOOK_SECRET }, client);
+  }
+
+  it('refunds part of a payment with an idempotency key', async () => {
+    const create = vi.fn<StripeCall>(async () => ({ id: 're_1', status: 'succeeded' }));
+    const result = await withStripe({ refunds: { create } }).refund('pi_1', 1800, 'refund-key');
+    expect(create).toHaveBeenCalledWith({ payment_intent: 'pi_1', amount: 1800, reason: 'requested_by_customer' }, { idempotencyKey: 'refund-key' });
+    expect(result).toEqual({ refundId: 're_1', status: 'succeeded' });
+  });
+
+  it('cancels an unpaid PaymentIntent, but never one that has been paid', async () => {
+    const cancel = vi.fn<StripeCall>(async () => ({}));
+    const unpaid = withStripe({ paymentIntents: { retrieve: async () => ({ status: 'requires_payment_method' }), cancel } });
+    await expect(unpaid.cancelPayment('pi_1')).resolves.toBe('cancelled');
+    expect(cancel).toHaveBeenCalledOnce();
+
+    const paid = withStripe({ paymentIntents: { retrieve: async () => ({ status: 'succeeded' }), cancel } });
+    await expect(paid.cancelPayment('pi_2')).resolves.toBe('already-paid');
+    expect(cancel).toHaveBeenCalledOnce();
+  });
+
+  it('saves a new card only when the setup belongs to this customer and succeeded', async () => {
+    const mine = withStripe({ setupIntents: { retrieve: async () => ({ customer: 'cus_1', status: 'succeeded', payment_method: 'pm_9' }) } });
+    await expect(mine.finishCardSetup('seti_1', 'cus_1')).resolves.toBe('pm_9');
+    await expect(mine.finishCardSetup('seti_1', 'cus_other')).rejects.toThrow(/someone else/);
+    const notDone = withStripe({ setupIntents: { retrieve: async () => ({ customer: 'cus_1', status: 'requires_action', payment_method: null }) } });
+    await expect(notDone.finishCardSetup('seti_1', 'cus_1')).rejects.toThrow(/not saved/);
+  });
+
+  it('turns charge.refunded into the total refunded so far', async () => {
+    const { provider } = providerWith();
+    const { body, header } = signed('charge.refunded', { id: 'ch_1', object: 'charge', payment_intent: 'pi_1', amount: 8455, amount_refunded: 1800 });
+    await expect(provider.handleWebhook(body, header)).resolves.toMatchObject({ reference: 'pi_1', status: 'REFUNDED', refundedAmount: 1800 });
+  });
+});

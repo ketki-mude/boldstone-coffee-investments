@@ -1,5 +1,5 @@
 import { BadRequestException, ConflictException, Injectable } from '@nestjs/common';
-import type { InquiryConfirmation, InquiryRequest } from '@boldstone/shared';
+import { INQUIRY_TYPE_LABEL, type InquiryConfirmation, type InquiryRequest } from '@boldstone/shared';
 import { buyerActor } from '../common/actor.js';
 import { toDb } from '../common/enum-map.js';
 import type { RoasterType, WholesaleBusinessType } from '../generated/prisma/enums.js';
@@ -62,6 +62,15 @@ export class InquiriesService {
       to: email,
       template: 'inquiry.received',
       data: { reference: inquiry.reference, type: inquiry.type, lotCodes: codes },
+    });
+    await this.notifications.alertStaff('orders', 'staff.new-enquiry', {
+      id: inquiry.id,
+      reference: inquiry.reference,
+      typeLabel: INQUIRY_TYPE_LABEL[request.type],
+      company: inquiry.company,
+      contactName: inquiry.contactName,
+      country: inquiry.country,
+      message: inquiry.message ?? '',
     });
 
     return {

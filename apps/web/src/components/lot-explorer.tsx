@@ -221,7 +221,7 @@ export function LotExplorer({ lots, initialStatus }: { lots: GreenLot[]; initial
                     </td>
                     <td className="py-4 pr-4 align-top text-sm">
                       <span className="block">{regionName(l.regionId)}</span>
-                      <span className="text-ink-3">{altitude(l.altitudeM)}</span>
+                      <span className="text-ink-3">{l.altitudeM[0] > 0 ? altitude(l.altitudeM) : ''}</span>
                     </td>
                     <td className="py-4 pr-4 align-top text-sm">
                       <span className="block">
@@ -229,7 +229,7 @@ export function LotExplorer({ lots, initialStatus }: { lots: GreenLot[]; initial
                       </span>
                       <span className="text-ink-3">{l.grade}</span>
                     </td>
-                    <td className="tabular py-4 pr-4 text-right align-top font-mono text-[0.9375rem]">{l.cupScore.toFixed(2)}</td>
+                    <td className="tabular py-4 pr-4 text-right align-top font-mono text-[0.9375rem]">{l.cupScore > 0 ? l.cupScore.toFixed(2) : '—'}</td>
                     <td className="py-4 pr-6 align-top">
                       <Availability lot={l} />
                     </td>
@@ -267,7 +267,7 @@ export function LotExplorer({ lots, initialStatus }: { lots: GreenLot[]; initial
                       {l.name}
                     </Link>
                   </div>
-                  <p className="tabular font-display text-[1.6rem] leading-none">{l.cupScore.toFixed(2)}</p>
+                  <p className="tabular font-display text-[1.6rem] leading-none">{l.cupScore > 0 ? l.cupScore.toFixed(2) : '—'}</p>
                 </div>
                 <div className="mt-3 flex flex-wrap items-center gap-2">
                   <StatusChip status={l.status} />

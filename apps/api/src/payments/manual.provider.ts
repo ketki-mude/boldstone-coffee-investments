@@ -1,8 +1,11 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { formatMoney } from '@boldstone/shared';
 import type {
+  CancelOutcome,
+  CardSetup,
   IGNORED_EVENT,
   PaymentIntentResult,
+  RefundResult,
   PaymentOrderContext,
   PaymentProvider,
   SubscriptionChargeContext,
@@ -40,6 +43,23 @@ export class ManualPaymentProvider implements PaymentProvider {
       instructions: this.instructionsFor(order, true),
       raw: { mode: 'manual', subscriptionId: sub.subscriptionId },
     };
+  }
+
+  async refund(reference: string, amount: number): Promise<RefundResult> {
+    // Nothing was charged through a gateway: staff pay the money back themselves.
+    return { refundId: `manual-refund-${reference}-${amount}`, status: 'succeeded' };
+  }
+
+  async cancelPayment(): Promise<CancelOutcome> {
+    return 'cancelled';
+  }
+
+  async startCardSetup(): Promise<CardSetup> {
+    throw new BadRequestException('Saving a card needs Stripe (PAYMENT_PROVIDER=stripe).');
+  }
+
+  async finishCardSetup(): Promise<string> {
+    throw new BadRequestException('Saving a card needs Stripe (PAYMENT_PROVIDER=stripe).');
   }
 
   private instructionsFor(order: PaymentOrderContext, renewal = false): string {

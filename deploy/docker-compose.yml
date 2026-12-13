@@ -1,0 +1,109 @@
+# Boldstone on one Lightsail server (Sydney):
+#   caddy  HTTPS for the domain (automatic certificates) → website, plus Stripe's webhook → API
+#   web    the shop and the admin (Next.js)
+#   api    orders, payments, sign-in, admin data, background jobs (subscriptions, unpaid orders)
+#   redis  queue for the background jobs
+# The database is Lightsail's managed Postgres (DATABASE_URL in deploy/.env).
+#
+# Deploy with ./deploy.sh: it builds and starts things in the right order.
+
+name: boldstone
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "5"
+
+services:
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      SITE_DOMAIN: ${SITE_DOMAIN:?Set SITE_DOMAIN in deploy/.env}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      web:
+        condition: service_healthy
+    logging: *logging
+
+  web:
+    image: boldstone-web
+    build:
+      context: ..
+      target: web
+      # The build reads the live coffees from the API running on this server.
+      network: host
+      args:
+        BUILD_API_URL: http://127.0.0.1:${API_HOST_PORT:-4000}/api/v1
+        NEXT_PUBLIC_SITE_URL: https://${SITE_DOMAIN}
+        NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY: ${STRIPE_PUBLISHABLE_KEY:-}
+        NEXT_PUBLIC_GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+        NEXT_PUBLIC_ALLOW_INDEXING: ${ALLOW_INDEXING:-false}
+        NEXT_PUBLIC_SHOW_SAMPLE_BADGES: ${SHOW_SAMPLE_BADGES:-false}
+    restart: unless-stopped
+    environment:
+      API_URL: http://api:4000/api/v1
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+    logging: *logging
+
+  api:
+    image: boldstone-api
+    build:
+      context: ..
+      target: api
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      PORT: "4000"
+      REDIS_URL: redis://redis:6379
+      WEB_URL: https://${SITE_DOMAIN}
+      WEB_ORIGIN: https://${SITE_DOMAIN}
+    # Only this server can reach the API directly (for the website build). The public only
+    # reaches the Stripe webhook, through Caddy.
+    ports:
+      - "127.0.0.1:${API_HOST_PORT:-4000}:4000"
+    depends_on:
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4000/api/v1/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 20s
+    logging: *logging
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    # Jobs must never be dropped to save memory; keep them on disk across restarts.
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory-policy", "noeviction"]
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    logging: *logging
+
+volumes:
+  caddy_data:
+  caddy_config:
+  redis_data:

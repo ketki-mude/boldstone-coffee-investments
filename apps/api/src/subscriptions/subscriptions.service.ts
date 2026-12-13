@@ -6,12 +6,11 @@ import {
   type SubscriptionFrequency,
   type DeliveryZoneId,
   cartLineKey,
-  formatMoney,
   priceCart,
 } from '@boldstone/shared';
 import { Prisma } from '../generated/prisma/client.js';
 import { SYSTEM_ACTORS } from '../common/actor.js';
-import { dbDateToIso, isoToDbDate, todayEat } from '../common/dates.js';
+import { dbDateToIso, isoToDbDate, todayLocal } from '../common/dates.js';
 import { fromDb } from '../common/enum-map.js';
 import { nextNumber } from '../common/numbering.js';
 import { AuditService } from '../audit/audit.service.js';
@@ -48,7 +47,7 @@ export class SubscriptionsService {
 
   /** The daily job. Safe to run more than once a day. */
   async runDaily(now: Date = new Date()): Promise<DailyRunReport> {
-    const today = todayEat(now);
+    const today = todayLocal(now);
     const report: DailyRunReport = { date: today, reminded: [], renewed: [], failed: [] };
 
     const due = await this.prisma.subscription.findMany({
@@ -112,6 +111,14 @@ export class SubscriptionsService {
   }
 
   /**
+   * Charge a renewal that failed again, e.g. right after the customer saved a new card.
+   * The next charge date was already moved on when it first failed, so it isn't moved again.
+   */
+  async retryCycle(subscriptionId: string, chargeOn: string, now: Date = new Date()) {
+    return this.renew(subscriptionId, chargeOn, now, false);
+  }
+
+  /**
    * Create the renewal order for one cycle, reserve stock, advance the next charge date,
    * then ask the provider to charge. Out of stock → the cycle fails and the customer is told.
    */
@@ -119,6 +126,7 @@ export class SubscriptionsService {
     subscriptionId: string,
     chargeOn: string,
     now: Date,
+    advanceDate = true,
   ): Promise<{ ok: true; orderNumber: string } | { ok: false; reason: string }> {
     const placed = await this.prisma.$transaction(
       async (tx) => {
@@ -135,6 +143,7 @@ export class SubscriptionsService {
         const variant = product?.variants.find((v) => v.sku === sub.variant.sku);
 
         const advance = async () => {
+          if (!advanceDate) return;
           await tx.subscription.update({ where: { id: subscriptionId }, data: { nextChargeOn: isoToDbDate(nextCharge) } });
           await tx.subscriptionCycle.upsert({
             where: { subscriptionId_chargeOn: { subscriptionId, chargeOn: isoToDbDate(nextCharge) } },
@@ -155,7 +164,13 @@ export class SubscriptionsService {
             { actor, action: 'subscription.renewal_failed', entity: 'Subscription', entityId: subscriptionId, data: { chargeOn, reason, nextCharge } },
             tx,
           );
-          return { ok: false as const, reason, email: sub.customer.email };
+          return {
+            ok: false as const,
+            reason,
+            email: sub.customer.email,
+            customerName: sub.customer.fullName || sub.customer.email,
+            productName: product?.name ?? '',
+          };
         }
 
         const line: CartLine = {
@@ -240,6 +255,7 @@ export class SubscriptionsService {
             providerCustomerId: sub.customer.stripeCustomerId,
           },
           savedMethodToken: sub.savedPaymentMethodId,
+          productName: product.name,
         };
       },
       { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted, timeout: 15_000 },
@@ -250,7 +266,12 @@ export class SubscriptionsService {
         channel: 'email',
         to: placed.email,
         template: 'subscription.renewal-failed',
-        data: { subscriptionId, chargeOn, reason: placed.reason },
+        data: { subscriptionId, chargeOn, reason: placed.reason, productName: placed.productName },
+      });
+      await this.notifications.alertStaff('payments', 'staff.renewal-failed', {
+        customerName: placed.customerName,
+        email: placed.email,
+        reason: placed.reason,
       });
       return { ok: false, reason: placed.reason };
     }
@@ -268,19 +289,28 @@ export class SubscriptionsService {
         orderCtx,
       );
       await this.payments.recordIntent(placed.orderId, placed.method, placed.total, intent, actor);
-      await this.notifications.send({
-        channel: 'email',
-        to: placed.customer.email,
-        template: 'subscription.renewal-created',
-        data: { orderNumber: placed.orderNumber, total: formatMoney(placed.total), instructions: intent.instructions },
-      });
+      // The customer's "order received" email goes out when the payment is confirmed.
     } catch (err) {
-      const reason = `Payment could not be started: ${(err as Error).message}`;
+      const reason = `Payment could not be taken: ${(err as Error).message}`;
       await this.prisma.$transaction(async (tx) => {
-        await tx.order.update({ where: { id: placed.orderId }, data: { status: 'cancelled' } });
+        await tx.order.update({
+          where: { id: placed.orderId },
+          data: { status: 'cancelled', cancelledAt: new Date(), cancelReason: reason },
+        });
         await this.inventory.releaseReservations(tx, placed.orderId, actor.id, reason);
         await tx.subscriptionCycle.updateMany({ where: { orderId: placed.orderId }, data: { status: 'FAILED', note: reason } });
         await this.audit.record({ actor, action: 'subscription.renewal_failed', entity: 'Subscription', entityId: subscriptionId, data: { reason } }, tx);
+      });
+      await this.notifications.send({
+        channel: 'email',
+        to: placed.customer.email,
+        template: 'subscription.renewal-failed',
+        data: { subscriptionId, chargeOn, reason: (err as Error).message, productName: placed.productName },
+      });
+      await this.notifications.alertStaff('payments', 'staff.renewal-failed', {
+        customerName: placed.customer.fullName || placed.customer.email,
+        email: placed.customer.email,
+        reason,
       });
       return { ok: false, reason };
     }

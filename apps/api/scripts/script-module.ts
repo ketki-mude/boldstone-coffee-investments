@@ -8,6 +8,9 @@ import { InventoryModule } from '../src/inventory/inventory.module.js';
 import { NotificationsModule } from '../src/notifications/notifications.service.js';
 import { PaymentsModule } from '../src/payments/payments.module.js';
 import { PrismaModule } from '../src/prisma/prisma.module.js';
+import { AdminModule } from '../src/admin/admin.module.js';
+import { AuthModule } from '../src/auth/auth.module.js';
+import { OrdersModule } from '../src/orders/orders.module.js';
 import { SubscriptionsModule } from '../src/subscriptions/subscriptions.module.js';
 
 /** The app without HTTP and without the BullMQ worker — for one-off ops scripts. */
@@ -18,8 +21,11 @@ import { SubscriptionsModule } from '../src/subscriptions/subscriptions.module.j
     NotificationsModule,
     InventoryModule,
     PaymentsModule,
+    AuthModule,
     CatalogModule,
-    SubscriptionsModule.register('', { announceDisabled: false }), // no queue: the script calls the service directly
+    OrdersModule,
+    SubscriptionsModule, // no queue: scripts call the services directly
+    AdminModule,
   ],
 })
 class ScriptModule {}
