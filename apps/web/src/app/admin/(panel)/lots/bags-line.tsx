@@ -18,7 +18,7 @@ export function BagsLine({ lot, large = false }: { lot: AdminLotListItem; large?
         <div className={cn('h-full rounded-full', out ? 'bg-cherry' : 'bg-leaf')} style={{ width: `${pct}%` }} />
       </div>
       <p className="tabular mt-1 text-xs text-ink-3">
-        {lot.bagsAllocated} allocated · {(lot.bagsAvailable * lot.bagKg).toLocaleString('en-AU')} kg available
+        {lot.bagsAllocated} sold · {(lot.bagsAvailable * lot.bagKg).toLocaleString('en-AU')} kg still available
       </p>
     </div>
   );

@@ -16,7 +16,7 @@ export default async function CustomerPage({ params }: { params: Promise<{ id: s
   return (
     <>
       <PageHeader eyebrow="Customer" title={c.fullName || c.email} back={{ href: '/admin/customers', label: 'Customers' }}>
-        {c.signedIn && <Badge className="border-leaf/40 bg-leaf-3 text-leaf">Signs in with Google</Badge>}
+        {c.signedIn && <Badge className="border-leaf/40 bg-leaf-3 text-leaf">Has an account</Badge>}
       </PageHeader>
 
       <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,24rem)]">

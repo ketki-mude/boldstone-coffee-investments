@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { type AdminLotListItem, PROCESS_LABEL, SPECIES_LABEL, can } from '@boldstone/shared';
+import { SectionTabs } from '@/components/admin/admin-nav';
 import { Badge, Cell, Empty, PageHeader, Row, Table } from '@/components/admin/ui';
 import { StatusChip, buttonClass } from '@/components/ui';
 import { getStaff, staffGet } from '@/lib/server-api';
@@ -12,15 +13,17 @@ export default async function LotsPage() {
   const [lots, staff] = await Promise.all([staffGet<AdminLotListItem[]>('/admin/lots'), getStaff()]);
   return (
     <>
-      <PageHeader title="Green lots" eyebrow="Green coffee (B2B)">
+      <SectionTabs group="wholesale" />
+      <PageHeader title="Green lots">
         {staff && can(staff.roles, 'content') && (
           <Link href="/admin/lots/new" className={buttonClass('primary', 'md')}>
-            Add lot
+            Add a lot
           </Link>
         )}
       </PageHeader>
       <p className="-mt-2 mb-5 max-w-2xl text-sm text-ink-2">
-        Counted in bags of green coffee. Allocating bags to a buyer takes them off what’s left; the lot shows Sold out at 0.
+        Green coffee for roasters, counted in bags. Bags sold to a buyer come off what’s left; at 0 the lot shows Sold out on the
+        website.
       </p>
 
       {lots.length === 0 ? (

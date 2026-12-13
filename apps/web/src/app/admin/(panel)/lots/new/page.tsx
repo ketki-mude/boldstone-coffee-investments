@@ -9,9 +9,10 @@ export default async function NewLotPage() {
   const [regions, farms] = await Promise.all([getRegions(), getFarms()]);
   return (
     <>
-      <PageHeader title="Add lot" back={{ href: '/admin/lots', label: 'Green lots' }} />
+      <PageHeader title="Add a lot" back={{ href: '/admin/lots', label: 'Green lots' }} />
       <p className="-mt-2 mb-6 max-w-2xl text-ink-2">
-        Only the code, origin, bags, warehouse and a short summary are needed now. Add the cupping details when the report is in.
+        Fill in the code and origin, the bags, where it’s stored and a short summary for buyers. The quality report can wait until the
+        cupping results are in.
       </p>
       <LotForm code={null} regions={regions} farms={farms} />
     </>

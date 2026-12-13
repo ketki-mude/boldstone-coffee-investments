@@ -3,13 +3,12 @@ import Link from 'next/link';
 import { type AdminOrder, STATE_LABEL, formatMoney, money } from '@boldstone/shared';
 import { NotesPanel } from '@/components/admin/notes-panel';
 import { Timeline } from '@/components/admin/timeline';
-import { Badge, KV, OrderStatusBadge, PageHeader, Panel } from '@/components/admin/ui';
-import { buttonClass } from '@/components/ui';
-import { fmtDateTime, grindLabel, sizeLabel } from '@/lib/admin-format';
+import { Badge, Collapsible, KV, OrderStatusBadge, PageHeader, Panel } from '@/components/admin/ui';
+import { fmtDate, fmtDateTime, grindLabel, sizeLabel } from '@/lib/admin-format';
 import { telHref } from '@/lib/format';
 import { staffGet } from '@/lib/server-api';
 import { CopyButton } from './copy-button';
-import { OrderActions } from './order-actions';
+import { OrderMoreActions, OrderNextStep } from './order-actions';
 
 type Params = { params: Promise<{ number: string }> };
 
@@ -19,10 +18,10 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
 }
 
 const SOURCE_LABEL: Record<AdminOrder['source'], string> = {
-  CHECKOUT: 'Shop',
-  SUBSCRIPTION_RENEWAL: 'Subscription renewal',
-  ADMIN: 'Replacement (free)',
-  AGENT: 'Assistant',
+  CHECKOUT: 'From the shop',
+  SUBSCRIPTION_RENEWAL: 'Subscription delivery',
+  ADMIN: 'Free replacement',
+  AGENT: 'From the shop',
 };
 
 export default async function OrderPage({ params }: Params) {
@@ -41,20 +40,14 @@ export default async function OrderPage({ params }: Params) {
     <>
       <PageHeader
         back={{ href: '/admin/orders', label: 'Orders' }}
-        eyebrow={`${SOURCE_LABEL[order.source]} · placed ${fmtDateTime(order.createdAt)}`}
+        eyebrow={`${SOURCE_LABEL[order.source]} · ${fmtDateTime(order.createdAt)}`}
         title={
           <span className="inline-flex flex-wrap items-center gap-3">
             <span className="font-mono text-[1.7rem] sm:text-[2rem]">{order.number}</span>
             <OrderStatusBadge status={order.status} refunded={refunded.amount > 0} />
           </span>
         }
-      >
-        {order.status !== 'awaiting-payment' && order.status !== 'cancelled' && (
-          <Link href={`/admin/orders/slips?numbers=${order.number}`} target="_blank" className={buttonClass('secondary', 'sm')}>
-            Print packing slip
-          </Link>
-        )}
-      </PageHeader>
+      />
 
       {(order.replacementFor || order.replacements.length > 0 || order.subscriptionId || order.cancelReason) && (
         <div className="mb-5 space-y-1 text-sm text-ink-2">
@@ -90,13 +83,15 @@ export default async function OrderPage({ params }: Params) {
               .
             </p>
           )}
-          {order.cancelReason && <p>Cancelled: {order.cancelReason}</p>}
+
         </div>
       )}
 
       <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_24rem]">
         <div className="min-w-0 space-y-5">
-          <Panel title="Bags">
+          <OrderNextStep order={order} />
+
+          <Panel title="What they ordered">
             <ul className="divide-y divide-line">
               {order.lines.map((l) => (
                 <li key={l.id} className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 py-2.5">
@@ -107,17 +102,19 @@ export default async function OrderPage({ params }: Params) {
                         · {sizeLabel(l.weightGrams)} · {grindLabel(l.grind)}
                       </span>
                     </p>
-                    <p className="mt-0.5 flex flex-wrap gap-x-3 text-xs text-ink-3">
-                      <span className="font-mono">{l.sku}</span>
-                      {l.purchase === 'subscription' && <span>Subscription</span>}
-                      {l.traceCode ? (
-                        <a href={`/trace/${l.traceCode}`} target="_blank" rel="noreferrer" className="font-mono text-leaf underline">
-                          Trace {l.traceCode}
-                        </a>
-                      ) : (
-                        order.status !== 'awaiting-payment' && order.status !== 'cancelled' && <span>No trace code yet (given at packing)</span>
-                      )}
-                    </p>
+                    {(l.purchase === 'subscription' || l.traceCode) && (
+                      <p className="mt-0.5 flex flex-wrap gap-x-3 text-xs text-ink-3">
+                        {l.purchase === 'subscription' && <span>Subscription</span>}
+                        {l.traceCode && (
+                          <span title="Printed on the bag label. Customers scan it to see the farm.">
+                            Bag code{' '}
+                            <a href={`/trace/${l.traceCode}`} target="_blank" rel="noreferrer" className="font-mono text-leaf underline">
+                              {l.traceCode}
+                            </a>
+                          </span>
+                        )}
+                      </p>
+                    )}
                   </div>
                   <span className="tabular">{formatMoney(l.lineTotal)}</span>
                 </li>
@@ -136,9 +133,13 @@ export default async function OrderPage({ params }: Params) {
             />
           </Panel>
 
-          <OrderActions order={order} />
+          <OrderMoreActions order={order} />
 
-          <Timeline entries={order.timeline} />
+          <NotesPanel entity="Order" entityId={order.id} notes={order.notes} />
+
+          <Collapsible summary="History: everything that happened to this order">
+            <Timeline entries={order.timeline} />
+          </Collapsible>
         </div>
 
         <div className="min-w-0 space-y-5">
@@ -152,7 +153,7 @@ export default async function OrderPage({ params }: Params) {
           >
             <p className="font-medium">
               {order.customer.fullName || 'No name'}{' '}
-              {order.customer.signedIn && <Badge className="ml-1 border-leaf/40 bg-leaf-3 text-leaf">Account</Badge>}
+              {order.customer.signedIn && <Badge className="ml-1 border-leaf/40 bg-leaf-3 text-leaf">Has an account</Badge>}
             </p>
             <p className="mt-1 text-[0.9375rem]">
               <a href={`mailto:${order.customer.email}`} className="underline">
@@ -199,65 +200,29 @@ export default async function OrderPage({ params }: Params) {
             )}
           </Panel>
 
-          {(order.carrier || order.shippedAt) && (
-            <Panel title="Shipping">
-              <KV
-                items={[
-                  ['Carrier', order.carrier ?? ''],
-                  [
-                    'Tracking',
-                    order.trackingNumber ? (
-                      order.trackingUrl ? (
-                        <a href={order.trackingUrl} target="_blank" rel="noreferrer" className="font-mono underline">
-                          {order.trackingNumber}
-                        </a>
-                      ) : (
-                        <span className="font-mono">{order.trackingNumber}</span>
-                      )
-                    ) : (
-                      'None given'
-                    ),
-                  ],
-                  ['Shipped', fmtDateTime(order.shippedAt)],
-                  ['Delivered', fmtDateTime(order.deliveredAt)],
-                ]}
-              />
-            </Panel>
-          )}
-
           <Panel title="Payment">
             {order.payments.length === 0 ? (
-              <p className="text-sm text-ink-3">{order.source === 'ADMIN' ? 'Free replacement: no payment.' : 'No payment started.'}</p>
+              <p className="text-sm text-ink-3">{order.source === 'ADMIN' ? 'Free replacement: nothing to pay.' : 'Not paid yet.'}</p>
             ) : (
-              <ul className="space-y-3">
-                {order.payments.map((p) => (
-                  <li key={p.reference} className="text-[0.9375rem]">
-                    <p className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="tabular">{formatMoney(p.amount)}</span>
-                      <Badge
-                        className={
-                          p.status === 'SUCCEEDED'
-                            ? 'border-leaf/40 bg-leaf-3 text-leaf'
-                            : p.status === 'FAILED'
-                              ? 'border-cherry/40 bg-cherry/10 text-cherry'
-                              : undefined
-                        }
-                      >
-                        {PAYMENT_STATUS[p.status]}
-                      </Badge>
-                    </p>
-                    <p className="mt-0.5 break-all font-mono text-xs text-ink-3">
-                      {p.provider} · {p.reference}
-                    </p>
-                    {p.refunded.amount > 0 && <p className="text-xs text-cherry">Refunded {formatMoney(p.refunded)}</p>}
-                    {p.confirmedAt && <p className="text-xs text-ink-3">Paid {fmtDateTime(p.confirmedAt)}</p>}
-                  </li>
-                ))}
-              </ul>
+              <>
+                <p className="text-[0.9375rem]">{paymentSentence(order)}</p>
+                {refunded.amount > 0 && <p className="mt-1 text-sm text-cherry">{formatMoney(refunded)} refunded to their card.</p>}
+                <details className="mt-3 text-sm">
+                  <summary className="cursor-pointer text-ink-3 hover:text-ink">Payment details</summary>
+                  <ul className="mt-2 space-y-2">
+                    {order.payments.map((p) => (
+                      <li key={p.reference}>
+                        <span className="tabular">{formatMoney(p.amount)}</span> · {PAYMENT_STATUS[p.status]}
+                        <span className="block break-all font-mono text-xs text-ink-3">
+                          {p.provider} · {p.reference}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </details>
+              </>
             )}
           </Panel>
-
-          <NotesPanel entity="Order" entityId={order.id} notes={order.notes} />
         </div>
       </div>
     </>
@@ -268,6 +233,14 @@ const PAYMENT_STATUS: Record<AdminOrder['payments'][number]['status'], string> =
   PENDING: 'Waiting',
   SUCCEEDED: 'Paid',
   FAILED: 'Failed',
-  CANCELLED: 'Called off',
+  CANCELLED: 'Not taken',
   REFUNDED: 'Refunded',
 };
+
+/** "Paid $27.95 by card on 13 Dec." */
+function paymentSentence(order: AdminOrder): string {
+  const paid = order.payments.find((p) => p.status === 'SUCCEEDED' || p.status === 'REFUNDED');
+  if (paid) return `Paid ${formatMoney(paid.amount)} by card${paid.confirmedAt ? ` on ${fmtDate(paid.confirmedAt)}` : ''}.`;
+  if (order.payments.some((p) => p.status === 'FAILED')) return 'The card payment didn’t go through.';
+  return 'Waiting for the payment.';
+}

@@ -11,17 +11,18 @@ import { cn } from '@/lib/format';
 import { allocateBags, cancelAllocation } from './actions';
 import { BagsLine } from './bags-line';
 
-/** Bags left, who they're promised to, and "Allocate bags" for the Orders role. */
+/** Bags left, who bought them, and "Sell bags to a buyer" for the Orders role. */
 export function AllocationsPanel({ lot }: { lot: AdminLot }) {
   return (
-    <Panel title="Bags and allocations">
+    <Panel title="Bags and buyers">
       <BagsLine lot={lot} large />
 
-      <IfCan permission="orders">
+      <IfCan permission="orders" otherwise={null}>
         {lot.bagsAvailable > 0 ? (
           <ActionForm action={allocateBags.bind(null, lot.code)} resetOnSuccess className="mt-5 rounded-[3px] border border-line-2 bg-white p-3 sm:p-4">
-            <p className="mb-3 text-sm font-medium text-ink-2">
-              Allocate bags <span className="font-normal text-ink-3">(when a deal is agreed; from an enquiry, use “Allocate” on the enquiry instead)</span>
+            <p className="text-sm font-medium text-ink-2">Sell bags to a buyer</p>
+            <p className="mb-3 text-xs text-ink-3">
+              For deals that didn’t come through the website. For website enquiries, use “Mark as won” on the enquiry instead.
             </p>
             <div className="grid gap-3 sm:grid-cols-[8rem_1fr_1fr]">
               <Field label="Bags">
@@ -35,19 +36,19 @@ export function AllocationsPanel({ lot }: { lot: AdminLot }) {
               </Field>
             </div>
             <div className="mt-3">
-              <SubmitButton size="sm">Allocate</SubmitButton>
+              <SubmitButton size="sm">Sell bags</SubmitButton>
             </div>
           </ActionForm>
         ) : (
-          <p className="mt-4 text-sm text-ink-3">Every bag is allocated. Cancel an allocation to free bags up.</p>
+          <p className="mt-4 text-sm text-ink-3">Every bag is sold. Undo a sale to free bags up.</p>
         )}
       </IfCan>
 
       <div className="mt-5">
         {lot.allocations.length === 0 ? (
-          <p className="text-sm text-ink-3">No bags allocated yet.</p>
+          <p className="text-sm text-ink-3">No bags sold yet.</p>
         ) : (
-          <Table head={['Buyer', 'Bags', 'Enquiry', 'Date', 'Status', '']}>
+          <Table head={['Buyer', 'Bags', 'Enquiry', 'Date', '', '']}>
             {lot.allocations.map((a) => (
               <Row key={a.id} className={cn(a.status === 'CANCELLED' && 'opacity-60')}>
                 <Cell label="Buyer">
@@ -71,15 +72,15 @@ export function AllocationsPanel({ lot }: { lot: AdminLot }) {
                 </Cell>
                 <Cell label="Status">
                   <Badge className={a.status === 'ACTIVE' ? 'border-leaf/40 bg-leaf-3 text-leaf' : undefined}>
-                    {a.status === 'ACTIVE' ? 'Allocated' : `Cancelled ${fmtDate(a.cancelledAt)}`}
+                    {a.status === 'ACTIVE' ? 'Sold' : `Undone ${fmtDate(a.cancelledAt)}`}
                   </Badge>
                 </Cell>
                 <Cell>
                   {a.status === 'ACTIVE' && (
-                    <IfCan permission="orders">
+                    <IfCan permission="orders" otherwise={null}>
                       <ActionForm action={cancelAllocation.bind(null, a.id)}>
-                        <ConfirmButton size="sm" danger question={`Give ${a.bags} bags back?`} confirmLabel="Yes, cancel">
-                          Cancel
+                        <ConfirmButton size="sm" danger question={`Undo this sale and put ${a.bags} bags back on the lot?`} confirmLabel="Yes, undo">
+                          Undo
                         </ConfirmButton>
                       </ActionForm>
                     </IfCan>

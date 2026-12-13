@@ -1,8 +1,8 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import type { AdminLotListItem, AdminProduct } from '@boldstone/shared';
-import { Badge, Cell, PageHeader, Panel, Row, Table } from '@/components/admin/ui';
-import { fmtDateTime } from '@/lib/admin-format';
+import { Badge, Cell, Collapsible, PageHeader, Row, Table } from '@/components/admin/ui';
+import { fmtDateTime, sizeLabel } from '@/lib/admin-format';
 import { getFarms, getRegions } from '@/lib/data';
 import { cn } from '@/lib/format';
 import { staffGet } from '@/lib/server-api';
@@ -11,7 +11,7 @@ import { StockPanel } from '../stock-panel';
 
 export const metadata: Metadata = { title: 'Edit coffee' };
 
-const REASON: Record<string, string> = { RECEIVED: 'Stock in', ADJUSTED: 'Adjusted', SOLD: 'Sold' };
+const REASON: Record<string, string> = { RECEIVED: 'Bags added', ADJUSTED: 'Count fixed', SOLD: 'Sold' };
 
 export default async function EditCoffeePage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -22,11 +22,16 @@ export default async function EditCoffeePage({ params }: { params: Promise<{ id:
     staffGet<AdminLotListItem[]>('/admin/lots'),
   ]);
 
+  const sizeOf = (sku: string) => {
+    const v = coffee.variants.find((x) => x.sku === sku);
+    return v ? sizeLabel(v.weightGrams) : sku;
+  };
+
   return (
     <>
       <PageHeader title={coffee.name} eyebrow="Coffee" back={{ href: '/admin/coffees', label: 'Coffees & stock' }}>
         <Badge className={coffee.isActive ? 'border-leaf/40 bg-leaf-3 text-leaf' : 'border-line-2 bg-paper-2 text-ink-3'}>
-          {coffee.isActive ? 'On the shop' : 'Hidden'}
+          {coffee.isActive ? 'On the shop' : 'Hidden from the shop'}
         </Badge>
         {coffee.isActive && (
           <Link href={`/shop/${coffee.slug}`} className="text-sm underline" target="_blank">
@@ -40,7 +45,7 @@ export default async function EditCoffeePage({ params }: { params: Promise<{ id:
 
         <CoffeeForm id={coffee.id} initial={coffee.input} regions={regions} farms={farms} lots={lots} />
 
-        <Panel title="Stock history">
+        <Collapsible summary="Stock history: every bag added, sold or counted">
           {coffee.movements.length === 0 ? (
             <p className="text-sm text-ink-3">No stock movements yet.</p>
           ) : (
@@ -50,9 +55,7 @@ export default async function EditCoffeePage({ params }: { params: Promise<{ id:
                   <Cell label="When" className="tabular whitespace-nowrap text-ink-2">
                     {fmtDateTime(m.at)}
                   </Cell>
-                  <Cell label="Size" className="font-mono text-sm">
-                    {m.sku}
-                  </Cell>
+                  <Cell label="Size">{sizeOf(m.sku)}</Cell>
                   <Cell label="Bags" className={cn('tabular font-mono', m.delta < 0 ? 'text-cherry' : 'text-leaf')}>
                     {m.delta > 0 ? `+${m.delta}` : m.delta}
                   </Cell>
@@ -77,8 +80,8 @@ export default async function EditCoffeePage({ params }: { params: Promise<{ id:
               ))}
             </Table>
           )}
-          <p className="mt-2 text-xs text-ink-3">The latest 60 stock-ins, adjustments and sales.</p>
-        </Panel>
+          <p className="mt-2 text-xs text-ink-3">The latest 60 changes.</p>
+        </Collapsible>
       </div>
     </>
   );

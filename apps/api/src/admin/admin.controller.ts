@@ -20,8 +20,7 @@ import {
   type InquiryStageId,
   type InquiryType,
   type NoteEntity,
-  ORDER_TABS,
-  type OrderTab,
+  toOrderTab,
   type SubscriptionTab,
 } from '@boldstone/shared';
 import { staffActor } from '../common/actor.js';
@@ -41,6 +40,13 @@ type Body_ = Record<string, unknown>;
 const text = (v: unknown, max = 500) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
 const int = (v: unknown) => (typeof v === 'number' ? Math.round(v) : Math.round(Number(v)));
 const page = (v?: string) => Math.max(1, Number(v) || 1);
+/** { "250": "20", "1000": "" } → { 250: 20 } (empty boxes left out). */
+const bagsBySize = (v: Record<string, unknown>) =>
+  Object.fromEntries(
+    Object.entries(v)
+      .filter(([grams, bags]) => /^\d+$/.test(grams) && bags !== '' && bags !== null && bags !== undefined)
+      .map(([grams, bags]) => [Number(grams), int(bags)]),
+  ) as Record<number, number>;
 
 /** Back office. Reading needs any signed-in staff member; changes need the role's permission. */
 @ApiExcludeController()
@@ -66,8 +72,7 @@ export class AdminController {
 
   @Get('orders')
   listOrders(@Query('tab') tab?: string, @Query('q') q?: string, @Query('page') p?: string) {
-    const t = ORDER_TABS.some((x) => x.id === tab) ? (tab as OrderTab) : 'new';
-    return this.orders.list(t, q, page(p));
+    return this.orders.list(toOrderTab(tab), q, page(p));
   }
 
   @Get('orders-to-roast')
@@ -173,6 +178,7 @@ export class AdminController {
         greenKg,
         ...(roastedKg !== undefined && Number.isFinite(roastedKg) ? { roastedKg } : {}),
         notes: text(body.notes, 500),
+        ...(body.bags && typeof body.bags === 'object' ? { bags: bagsBySize(body.bags as Record<string, unknown>) } : {}),
       },
       staffActor(me),
     );
@@ -301,6 +307,20 @@ export class AdminController {
         ...(text(body.inquiryId, 40) ? { inquiryId: text(body.inquiryId, 40) } : {}),
         note: text(body.note, 300),
       },
+      staffActor(me),
+    );
+  }
+
+  /** "Mark as won": optionally sells bags from a lot to this buyer, and sets the stage to Won. */
+  @Post('enquiries/:id/won')
+  @HttpCode(204)
+  @RequirePermission('orders')
+  async markWon(@CurrentStaff() me: SignedInStaff, @Param('id') id: string, @Body() body: Body_): Promise<void> {
+    const lotCode = text(body.lotCode, 40);
+    const bags = body.bags === '' || body.bags === undefined || body.bags === null ? undefined : int(body.bags);
+    await this.catalog.markWon(
+      id,
+      { ...(lotCode ? { lotCode } : {}), ...(bags !== undefined ? { bags } : {}), note: text(body.note, 300) },
       staffActor(me),
     );
   }

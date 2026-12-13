@@ -3,13 +3,13 @@ import type { ToRoastRow } from '@boldstone/shared';
 import { Panel } from '@/components/admin/ui';
 import { grindLabel, sizeLabel } from '@/lib/admin-format';
 
-/** Bags to roast across all New orders, per coffee, size and grind. */
+/** Bags the waiting (not yet sent) orders need, per coffee, size and grind. Handy when roasting to order. */
 export function ToRoast({ rows, showRoastsLink = false }: { rows: ToRoastRow[]; showRoastsLink?: boolean }) {
   const bags = rows.reduce((n, r) => n + r.bags, 0);
   const grams = rows.reduce((n, r) => n + r.bags * r.weightGrams, 0);
   return (
     <Panel
-      title="To roast"
+      title="Ordered, not sent yet"
       actions={
         showRoastsLink ? (
           <Link href="/admin/roasts" className="text-sm underline">
@@ -19,9 +19,10 @@ export function ToRoast({ rows, showRoastsLink = false }: { rows: ToRoastRow[]; 
       }
     >
       {rows.length === 0 ? (
-        <p className="text-sm text-ink-3">No New orders waiting. Nothing to roast right now.</p>
+        <p className="text-sm text-ink-3">No orders waiting to be sent.</p>
       ) : (
         <>
+          <p className="-mt-1 mb-2 text-sm text-ink-3">What the waiting orders need. Handy if you roast to order.</p>
           <ul className="divide-y divide-line">
             {rows.map((r) => (
               <li key={`${r.productId}-${r.weightGrams}-${r.grind}`} className="flex flex-wrap items-baseline justify-between gap-x-4 py-2 text-[0.9375rem]">

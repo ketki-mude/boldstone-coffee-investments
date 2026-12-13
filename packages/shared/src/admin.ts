@@ -31,8 +31,8 @@ export const STAFF_ROLE_LABEL: Record<StaffRole, string> = {
 
 export const STAFF_ROLE_HELP: Record<StaffRole, string> = {
   OWNER: 'Everything, plus staff and roles',
-  ORDERS: 'Orders, roasting, refunds, subscriptions, customers, enquiries, stock and lot allocations',
-  CONTENT: 'Add and edit coffees and lots, prices, show or hide, newsletter list',
+  ORDERS: 'Send orders, refunds, subscriptions, customers, wholesale enquiries, bags in stock, roasts',
+  CONTENT: 'Add and edit coffees and green lots, prices, show or hide on the shop',
   VIEWER: 'Sees everything, changes nothing',
 };
 
@@ -77,13 +77,16 @@ export interface StaffCredentials {
 
 /* ───────────────────────── Orders ───────────────────────── */
 
-/** What staff see. "paid" is shown as New: paid and waiting to be roasted. */
+/**
+ * What staff see. Staff work in two steps, To send → Sent (like Shopify's Unfulfilled → Fulfilled).
+ * "roasting" and "packed" are older in-between steps: orders still in them count as To send.
+ */
 export const ORDER_STATUS_LABEL: Record<OrderStatus, string> = {
-  'awaiting-payment': 'Awaiting payment',
-  paid: 'New',
-  roasting: 'Roasting',
-  packed: 'Packed',
-  'out-for-delivery': 'Shipped',
+  'awaiting-payment': 'Not paid yet',
+  paid: 'To send',
+  roasting: 'To send',
+  packed: 'To send',
+  'out-for-delivery': 'Sent',
   delivered: 'Delivered',
   cancelled: 'Cancelled',
 };
@@ -92,28 +95,43 @@ export const ORDER_STATUS_LABEL: Record<OrderStatus, string> = {
 export const ORDER_STATUS_CUSTOMER_LABEL: Record<OrderStatus, string> = {
   'awaiting-payment': 'Waiting for payment',
   paid: 'Order received',
-  roasting: 'Roasting',
-  packed: 'Packed',
+  roasting: 'Order received',
+  packed: 'Order received',
   'out-for-delivery': 'On its way',
   delivered: 'Delivered',
   cancelled: 'Cancelled',
 };
 
-/** The happy path, in order. */
+/** Every status an order can pass through, in order (used by the status rules). */
 export const ORDER_FLOW: OrderStatus[] = ['paid', 'roasting', 'packed', 'out-for-delivery', 'delivered'];
 
-export type OrderTab = 'new' | 'roasting' | 'packed' | 'shipped' | 'delivered' | 'awaiting-payment' | 'cancelled' | 'all';
+/** The steps a customer sees: Order received → On its way → Delivered. */
+export const CUSTOMER_FLOW: OrderStatus[] = ['paid', 'out-for-delivery', 'delivered'];
 
-export const ORDER_TABS: { id: OrderTab; label: string; status?: OrderStatus }[] = [
-  { id: 'new', label: 'New', status: 'paid' },
-  { id: 'roasting', label: 'Roasting', status: 'roasting' },
-  { id: 'packed', label: 'Packed', status: 'packed' },
-  { id: 'shipped', label: 'Shipped', status: 'out-for-delivery' },
-  { id: 'delivered', label: 'Delivered', status: 'delivered' },
-  { id: 'awaiting-payment', label: 'Awaiting payment', status: 'awaiting-payment' },
-  { id: 'cancelled', label: 'Cancelled', status: 'cancelled' },
-  { id: 'all', label: 'All' },
+/** Where a status sits on the customer's three steps (roasting and packed count as received). */
+export function customerStep(status: OrderStatus): number {
+  if (status === 'out-for-delivery') return 1;
+  if (status === 'delivered') return 2;
+  return status === 'paid' || status === 'roasting' || status === 'packed' ? 0 : -1;
+}
+
+/** Statuses that still need posting. */
+export const TO_SEND_STATUSES: OrderStatus[] = ['paid', 'roasting', 'packed'];
+
+export type OrderTab = 'to-send' | 'sent' | 'all';
+
+export const ORDER_TABS: { id: OrderTab; label: string; statuses?: OrderStatus[] }[] = [
+  { id: 'to-send', label: 'To send', statuses: TO_SEND_STATUSES },
+  { id: 'sent', label: 'Sent', statuses: ['out-for-delivery', 'delivered'] },
+  { id: 'all', label: 'All orders' },
 ];
+
+/** Old links (?tab=new, ?tab=shipped …) still land on the right tab. */
+export function toOrderTab(tab: string | undefined): OrderTab {
+  if (tab === 'sent' || tab === 'shipped' || tab === 'delivered') return 'sent';
+  if (tab === 'all' || tab === 'cancelled' || tab === 'awaiting-payment') return 'all';
+  return 'to-send';
+}
 
 export type OrderSourceId = 'CHECKOUT' | 'SUBSCRIPTION_RENEWAL' | 'ADMIN' | 'AGENT';
 
@@ -200,6 +218,11 @@ export interface AdminOrderListItem {
   state?: string;
   isReplacement: boolean;
   hasSubscription: boolean;
+  /** Once sent. */
+  shippedAt?: string;
+  carrier?: string;
+  trackingNumber?: string;
+  trackingUrl?: string;
 }
 
 export interface Paged<T> {
@@ -248,7 +271,7 @@ export interface AdminOrder {
   notes: StaffNoteView[];
 }
 
-/** Bags to roast across all New orders, per coffee, size and grind. */
+/** Bags ordered but not sent yet, per coffee, size and grind (the roasting list). */
 export interface ToRoastRow {
   productId: string;
   productName: string;
@@ -347,7 +370,7 @@ export type InquiryStageId = 'NEW' | 'SAMPLE_SENT' | 'NEGOTIATING' | 'CONTRACTED
 export const INQUIRY_STAGE_LABEL: Record<InquiryStageId, string> = {
   NEW: 'New',
   SAMPLE_SENT: 'Sample sent',
-  NEGOTIATING: 'Negotiating',
+  NEGOTIATING: 'In talks',
   CONTRACTED: 'Won',
   LOST: 'Lost',
 };
@@ -541,9 +564,8 @@ export const BAG_LABEL_PRESETS: { name: string; label: BagLabel }[] = [
 /* ───────────────────────── Today, newsletter, notes ───────────────────────── */
 
 export interface AdminToday {
-  newOrders: number;
-  roasting: number;
-  packed: number;
+  /** Paid, not sent yet (includes the older roasting/packed steps). */
+  toSend: number;
   awaitingPayment: number;
   needsAttention: number;
   newEnquiries: number;

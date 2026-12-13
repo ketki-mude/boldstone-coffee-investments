@@ -6,7 +6,8 @@ import {
   type DeliveryAddress,
   type Grind,
   type Money,
-  ORDER_FLOW,
+  CUSTOMER_FLOW,
+  customerStep,
   ORDER_STATUS_CUSTOMER_LABEL,
   type OrderLineView,
   type OrderSourceId,
@@ -107,6 +108,10 @@ export function toListItem(row: OrderRow): AdminOrderListItem {
     ...(row.deliveryState ? { state: row.deliveryState } : {}),
     isReplacement: Boolean(row.replacementForId),
     hasSubscription: row.lines.some((l) => l.purchase === 'subscription'),
+    ...(row.shippedAt ? { shippedAt: row.shippedAt.toISOString() } : {}),
+    ...(row.carrier ? { carrier: row.carrier } : {}),
+    ...(row.trackingNumber ? { trackingNumber: row.trackingNumber } : {}),
+    ...(trackingUrl(row.carrier, row.trackingNumber) ? { trackingUrl: trackingUrl(row.carrier, row.trackingNumber)! } : {}),
   };
 }
 
@@ -123,14 +128,13 @@ export function toAccountSummary(row: OrderRow): AccountOrderSummary {
 
 export function toAccountOrder(row: OrderRow): AccountOrder {
   const status = orderStatus(row);
+  // Customers see three steps: Order received → On its way → Delivered.
   const at: Partial<Record<OrderStatus, Date | null>> = {
     paid: row.paidAt,
-    roasting: row.roastedAt,
-    packed: row.packedAt,
     'out-for-delivery': row.shippedAt,
     delivered: row.deliveredAt,
   };
-  const reached = ORDER_FLOW.indexOf(status);
+  const reached = customerStep(status);
   const address = addressOf(row);
   const url = trackingUrl(row.carrier, row.trackingNumber);
   return {
@@ -143,7 +147,7 @@ export function toAccountOrder(row: OrderRow): AccountOrder {
     ...(row.carrier ? { carrier: row.carrier } : {}),
     ...(row.trackingNumber ? { trackingNumber: row.trackingNumber } : {}),
     ...(url ? { trackingUrl: url } : {}),
-    steps: ORDER_FLOW.map((s, i) => ({
+    steps: CUSTOMER_FLOW.map((s, i) => ({
       status: s,
       label: ORDER_STATUS_CUSTOMER_LABEL[s],
       ...(iso(at[s]) ? { at: iso(at[s]) } : {}),

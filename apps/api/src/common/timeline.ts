@@ -9,12 +9,20 @@ interface AuditRow {
 }
 
 const ORDER_STATUS_WORDS: Record<string, string> = {
-  paid: 'New',
+  paid: 'To send',
   roasting: 'Roasting',
   packed: 'Packed',
-  out_for_delivery: 'Shipped',
-  'out-for-delivery': 'Shipped',
+  out_for_delivery: 'Sent',
+  'out-for-delivery': 'Sent',
   delivered: 'Delivered',
+};
+
+/** Email template ids → what staff call them. */
+const EMAIL_WORDS: Record<string, string> = {
+  'order.received': 'the "order received" email',
+  'order.shipped': 'the "on its way" email',
+  'order.refunded': 'the refund email',
+  'order.cancelled': 'the cancellation email',
 };
 
 /** Audit log rows → plain sentences for an order's or enquiry's timeline. */
@@ -38,7 +46,7 @@ export function toTimeline(rows: AuditRow[], currency: Money['currency'] = 'AUD'
           case 'order.status_changed':
             return `Moved to ${ORDER_STATUS_WORDS[String(d.to)] ?? String(d.to)}`;
           case 'order.shipped':
-            return `Shipped with ${String(d.carrier)}${d.trackingNumber ? ` · ${String(d.trackingNumber)}` : ''}`;
+            return `Sent with ${String(d.carrier)}${d.trackingNumber ? ` · tracking ${String(d.trackingNumber)}` : ''}`;
           case 'order.cancelled':
             return `Cancelled${d.reason ? `: ${String(d.reason)}` : ''}`;
           case 'order.address_changed':
@@ -48,7 +56,7 @@ export function toTimeline(rows: AuditRow[], currency: Money['currency'] = 'AUD'
           case 'order.replacement_created':
             return `Free replacement for ${String(d.originalNumber)}`;
           case 'order.email_resent':
-            return `Email resent: ${String(d.template)}`;
+            return `Sent ${EMAIL_WORDS[String(d.template)] ?? 'an email'} again`;
           case 'order.expired':
             return 'Cancelled automatically: not paid within an hour';
           case 'inquiry.created':
@@ -56,9 +64,9 @@ export function toTimeline(rows: AuditRow[], currency: Money['currency'] = 'AUD'
           case 'inquiry.stage_changed':
             return `Stage changed to ${String(d.label ?? d.to)}`;
           case 'lot.allocated':
-            return `${String(d.bags)} bags of ${String(d.lotCode)} allocated`;
+            return `${String(d.bags)} bags of ${String(d.lotCode)} sold${d.buyer ? ` to ${String(d.buyer)}` : ''}`;
           case 'lot.allocation_cancelled':
-            return `Allocation of ${String(d.bags)} bags of ${String(d.lotCode)} cancelled`;
+            return `Sale of ${String(d.bags)} bags of ${String(d.lotCode)} undone: bags back on the lot`;
           default:
             return null;
         }

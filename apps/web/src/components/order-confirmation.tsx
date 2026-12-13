@@ -28,11 +28,15 @@ interface Stored {
 const STAGES = [
   { id: 'awaiting-payment', label: 'Order placed' },
   { id: 'paid', label: 'Paid' },
-  { id: 'roasting', label: 'Roasting' },
-  { id: 'packed', label: 'Packed' },
   { id: 'out-for-delivery', label: 'On its way' },
   { id: 'delivered', label: 'Delivered' },
 ] as const;
+
+/** Older in-between steps (roasting, packed) count as paid. */
+const stageIndex = (status: string) => {
+  const s = status === 'roasting' || status === 'packed' ? 'paid' : status;
+  return Math.max(0, STAGES.findIndex((x) => x.id === s));
+};
 
 export function OrderConfirmation({ orderNumber }: { orderNumber: string }) {
   const { clear } = useCart();
@@ -64,7 +68,7 @@ export function OrderConfirmation({ orderNumber }: { orderNumber: string }) {
   const order = data?.order;
   const firstName = data?.customer.fullName.split(' ')[0];
   const zone = deliveryZones.find((z) => z.id === data?.zone);
-  const current = order ? STAGES.findIndex((s) => s.id === order.status) : 0;
+  const current = order ? stageIndex(order.status) : 0;
 
   if (paymentFailed) {
     return (
@@ -101,13 +105,13 @@ export function OrderConfirmation({ orderNumber }: { orderNumber: string }) {
       {order && (
         <p className="mt-6 max-w-xl text-lg leading-relaxed text-ink-2">
           {order.status === 'paid'
-            ? `Payment received – thank you. We’ll roast your coffee and email you when it’s on its way.`
+            ? `Payment received – thank you. We’ll email you when your coffee is on its way.`
             : order.nextStep}
         </p>
       )}
 
       {/* Progress */}
-      <ol className="mt-12 grid grid-cols-6 gap-1.5" aria-label="Order progress">
+      <ol className="mt-12 grid grid-cols-4 gap-1.5" aria-label="Order progress">
         {STAGES.map((s, i) => (
           <li key={s.id} className="flex flex-col gap-2">
             <span className={cn('h-1 rounded-full', i <= current ? 'bg-leaf' : 'bg-ink/10')} />
@@ -118,7 +122,7 @@ export function OrderConfirmation({ orderNumber }: { orderNumber: string }) {
         ))}
       </ol>
       <p className="mt-3 text-sm text-ink-3 sm:hidden">
-        Step {current + 1} of 6 · {STAGES[current]?.label}
+        Step {current + 1} of {STAGES.length} · {STAGES[current]?.label}
       </p>
 
       {order && (

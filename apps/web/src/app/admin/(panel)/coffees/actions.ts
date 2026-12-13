@@ -37,3 +37,21 @@ export async function changeStock(
     message: kind === 'in' ? `${n} bag${n === 1 ? '' : 's'} added.` : `Stock ${quantity > 0 ? 'increased' : 'reduced'} by ${n}.`,
   };
 }
+
+/** "Fix count": staff type how many bags are really on the shelf; the difference is recorded with the reason. */
+export async function fixCount(variantId: string, current: number, _prev: ActionResult | null, form: FormData): Promise<ActionResult> {
+  const counted = Number(form.get('counted'));
+  const reason = String(form.get('reason') ?? 'Recount').trim() || 'Recount';
+  if (!Number.isInteger(counted) || counted < 0) return { ok: false, message: 'Enter how many bags are on the shelf (0 or more).' };
+  const delta = counted - current;
+  if (delta === 0) return { ok: true, message: `That matches what we had: ${counted} bags. Nothing changed.` };
+  const res = await staffSend('POST', `/admin/stock/${encodeURIComponent(variantId)}`, {
+    kind: 'adjust',
+    quantity: delta,
+    note: `${reason} (counted ${counted}, was ${current})`,
+  });
+  if (!res.ok) return { ok: false, message: res.message };
+  revalidatePath('/', 'layout');
+  refresh();
+  return { ok: true, message: `Count fixed: ${counted} bags (${delta > 0 ? '+' : ''}${delta}).` };
+}

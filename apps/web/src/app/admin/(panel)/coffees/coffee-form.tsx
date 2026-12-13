@@ -24,7 +24,7 @@ import {
 } from '@boldstone/shared';
 import { FormMessage } from '@/components/admin/action-form';
 import { useStaff } from '@/components/admin/staff-context';
-import { Field, INPUT, Panel, SELECT, TEXTAREA } from '@/components/admin/ui';
+import { Collapsible, Field, INPUT, Panel, SELECT, TEXTAREA } from '@/components/admin/ui';
 import { ProductCard } from '@/components/product-card';
 import { buttonClass } from '@/components/ui';
 import type { ActionResult } from '@/lib/action-result';
@@ -207,7 +207,7 @@ export function CoffeeForm({
       <fieldset disabled={!canSave || pending} className="min-w-0 space-y-5">
         {!canSave && (
           <p className="rounded-[3px] border border-line-2 bg-paper-2 px-3 py-2.5 text-sm text-ink-2">
-            You can look, but only the Content role can change coffees.
+            You can view this. Changes to coffees need the Content role. Ask the owner if you need it.
           </p>
         )}
 
@@ -225,7 +225,72 @@ export function CoffeeForm({
           </div>
         </Panel>
 
-        <Panel title="Origin">
+        <Panel title="Sizes and prices">
+          <div className="space-y-3">
+            {sizes.map((s) => (
+              <div key={s.weightGrams} className={cn('rounded-[3px] border p-3', s.on ? 'border-line-2 bg-white' : 'border-dashed border-line-2')}>
+                <label className="inline-flex items-center gap-2 font-medium">
+                  <input type="checkbox" checked={s.on} onChange={(e) => setSize(s.weightGrams, { on: e.target.checked })} className="size-4 accent-leaf" />
+                  {sizeLabel(s.weightGrams)}
+                  {s.existing && !s.on && <span className="text-sm font-normal text-ink-3">(not on sale)</span>}
+                </label>
+                {(s.on || s.existing) && (
+                  <div className="mt-3 grid gap-3 sm:grid-cols-3">
+                    <Field label="Price (A$)">
+                      <input
+                        className={INPUT}
+                        inputMode="decimal"
+                        value={s.price}
+                        onChange={(e) => setSize(s.weightGrams, { price: e.target.value })}
+                        placeholder="e.g. 18.50"
+                        required={s.on}
+                      />
+                    </Field>
+                    {!s.existing && (
+                      <Field label="Starting bags" hint="Bags packed and ready now.">
+                        <input
+                          className={INPUT}
+                          type="number"
+                          min={0}
+                          step={1}
+                          value={s.initialStock}
+                          onChange={(e) => setSize(s.weightGrams, { initialStock: e.target.value })}
+                          placeholder="0"
+                        />
+                      </Field>
+                    )}
+                    <Field label="Warn me at" hint="Low-stock alert when bags left reach this.">
+                      <input
+                        className={INPUT}
+                        type="number"
+                        min={0}
+                        step={1}
+                        value={s.lowStockAt}
+                        onChange={(e) => setSize(s.weightGrams, { lowStockAt: e.target.value })}
+                      />
+                    </Field>
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+          {id && <p className="mt-3 text-sm text-ink-3">To add bags or fix a count, use Stock at the top of this page.</p>}
+        </Panel>
+
+        <Panel>
+          <label className="flex items-start gap-3">
+            <input type="checkbox" checked={isActive} onChange={(e) => setIsActive(e.target.checked)} className="mt-1 size-4 accent-leaf" />
+            <span>
+              <span className="font-medium">Show on shop</span>
+              <span className="block text-sm text-ink-3">
+                {isActive ? 'Customers can see and buy this coffee.' : 'Hidden: only staff can see it. Switch on when it’s ready to sell.'}
+              </span>
+            </span>
+          </label>
+        </Panel>
+
+        <p className="pt-1 text-sm text-ink-3">More about this coffee (optional, shown on its shop page):</p>
+        <Collapsible summary="Origin: region, farm and green lot">
           <div className="grid gap-4 sm:grid-cols-3">
             <Field label="Region">
               <select
@@ -243,7 +308,7 @@ export function CoffeeForm({
                 ))}
               </select>
             </Field>
-            <Field label="Farm" hint="Needed for trace codes when you record a roast.">
+            <Field label="Farm" hint="Needed for the bag codes when you record a roast (customers see the farm).">
               <select className={SELECT} value={farmId} onChange={(e) => setFarmId(e.target.value)}>
                 <option value="">Not linked</option>
                 {farmsHere.map((f) => (
@@ -264,9 +329,9 @@ export function CoffeeForm({
               </select>
             </Field>
           </div>
-        </Panel>
+        </Collapsible>
 
-        <Panel title="The coffee">
+        <Collapsible summary="Taste and details: species, process, roast, tasting notes">
           <div className="grid gap-4 sm:grid-cols-3">
             <fieldset>
               <legend className="mb-1.5 text-sm font-medium text-ink-2">Species</legend>
@@ -340,9 +405,9 @@ export function CoffeeForm({
               ))}
             </div>
           </fieldset>
-        </Panel>
+        </Collapsible>
 
-        <Panel title="Bag colours">
+        <Collapsible summary="Bag colours">
           <div className="flex flex-wrap gap-3" role="radiogroup" aria-label="Bag colours">
             {BAG_LABEL_PRESETS.map((p) => {
               const selected = p.label.base === label.base && p.label.ink === label.ink && p.label.accent === label.accent;
@@ -367,71 +432,8 @@ export function CoffeeForm({
               );
             })}
           </div>
-        </Panel>
+        </Collapsible>
 
-        <Panel title="Sizes and prices">
-          <div className="space-y-3">
-            {sizes.map((s) => (
-              <div key={s.weightGrams} className={cn('rounded-[3px] border p-3', s.on ? 'border-line-2 bg-white' : 'border-dashed border-line-2')}>
-                <label className="inline-flex items-center gap-2 font-medium">
-                  <input type="checkbox" checked={s.on} onChange={(e) => setSize(s.weightGrams, { on: e.target.checked })} className="size-4 accent-leaf" />
-                  {sizeLabel(s.weightGrams)}
-                  {s.existing && !s.on && <span className="text-sm font-normal text-ink-3">(not on sale)</span>}
-                </label>
-                {(s.on || s.existing) && (
-                  <div className="mt-3 grid gap-3 sm:grid-cols-3">
-                    <Field label="Price (A$)">
-                      <input
-                        className={INPUT}
-                        inputMode="decimal"
-                        value={s.price}
-                        onChange={(e) => setSize(s.weightGrams, { price: e.target.value })}
-                        placeholder="e.g. 18.50"
-                        required={s.on}
-                      />
-                    </Field>
-                    {!s.existing && (
-                      <Field label="Starting bags" hint="Bags packed and ready now.">
-                        <input
-                          className={INPUT}
-                          type="number"
-                          min={0}
-                          step={1}
-                          value={s.initialStock}
-                          onChange={(e) => setSize(s.weightGrams, { initialStock: e.target.value })}
-                          placeholder="0"
-                        />
-                      </Field>
-                    )}
-                    <Field label="Warn me at" hint="Low-stock alert when bags left reach this.">
-                      <input
-                        className={INPUT}
-                        type="number"
-                        min={0}
-                        step={1}
-                        value={s.lowStockAt}
-                        onChange={(e) => setSize(s.weightGrams, { lowStockAt: e.target.value })}
-                      />
-                    </Field>
-                  </div>
-                )}
-              </div>
-            ))}
-          </div>
-          {id && <p className="mt-3 text-sm text-ink-3">Add or take off bags for a size under Stock, below.</p>}
-        </Panel>
-
-        <Panel>
-          <label className="flex items-start gap-3">
-            <input type="checkbox" checked={isActive} onChange={(e) => setIsActive(e.target.checked)} className="mt-1 size-4 accent-leaf" />
-            <span>
-              <span className="font-medium">Show on shop</span>
-              <span className="block text-sm text-ink-3">
-                {isActive ? 'Customers can see and buy this coffee.' : 'Hidden: only staff can see it. Switch on when it’s ready to sell.'}
-              </span>
-            </span>
-          </label>
-        </Panel>
 
         {canSave && (
           <div className="flex flex-wrap items-center gap-3">

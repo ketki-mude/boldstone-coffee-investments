@@ -412,7 +412,7 @@ export class AdminCatalogService {
     });
   }
 
-  /** Promise bags to a buyer (usually from a won enquiry). */
+  /** Sell bags from a lot to a buyer (usually from a won enquiry). Shown to staff as "bags sold". */
   async allocate(
     code: string,
     input: { bags: number; buyerName: string; inquiryId?: string; note?: string },
@@ -422,31 +422,71 @@ export class AdminCatalogService {
     if (input.buyerName.trim().length < 2) throw new BadRequestException('Who are the bags for?');
     await this.prisma.$transaction(
       async (tx) => {
-        await tx.$queryRaw`SELECT code FROM "GreenLot" WHERE code = ${code} FOR UPDATE`;
-        const lot = await tx.greenLot.findUnique({ where: { code }, include: { allocations: { where: { status: 'ACTIVE' } } } });
-        if (!lot) throw new NotFoundException(`No lot ${code}`);
-        const { available } = lotAvailability(lot.bagsTotal, lot.allocations.reduce((n, a) => n + a.bags, 0));
-        if (input.bags > available) throw new BadRequestException(`Only ${available} bags are left in ${code}.`);
         if (input.inquiryId && !(await tx.inquiry.findUnique({ where: { id: input.inquiryId } }))) {
           throw new BadRequestException('That enquiry no longer exists.');
         }
-        await tx.lotAllocation.create({
-          data: {
-            lotCode: code,
-            bags: input.bags,
-            buyerName: input.buyerName.trim(),
-            inquiryId: input.inquiryId ?? null,
-            note: input.note?.trim() || null,
-            actor: actor.id,
-          },
-        });
-        await this.refreshLot(tx, code);
-        const data = { lotCode: code, bags: input.bags, buyer: input.buyerName };
-        await this.audit.record({ actor, action: 'lot.allocated', entity: 'GreenLot', entityId: code, data }, tx);
-        if (input.inquiryId) await this.audit.record({ actor, action: 'lot.allocated', entity: 'Inquiry', entityId: input.inquiryId, data }, tx);
+        await this.allocateIn(tx, code, input, actor);
       },
       { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted },
     );
+  }
+
+  /**
+   * "Mark as won" on an enquiry: sell the bags from a lot to this buyer (when it's a green coffee
+   * deal) and set the enquiry to Won, together, so the two never disagree.
+   */
+  async markWon(inquiryId: string, input: { lotCode?: string; bags?: number; note?: string }, actor: Actor): Promise<void> {
+    const selling = Boolean(input.lotCode) || input.bags !== undefined;
+    if (selling) {
+      if (!input.lotCode) throw new BadRequestException('Pick the lot the bags come from.');
+      if (!Number.isInteger(input.bags) || (input.bags ?? 0) < 1) throw new BadRequestException('Enter a whole number of bags.');
+    }
+    await this.prisma.$transaction(
+      async (tx) => {
+        const inquiry = await tx.inquiry.findUnique({ where: { id: inquiryId } });
+        if (!inquiry) throw new NotFoundException('No such enquiry.');
+        if (selling) {
+          const buyerName = inquiry.company?.trim() || inquiry.contactName;
+          await this.allocateIn(tx, input.lotCode!, { bags: input.bags!, buyerName, inquiryId, note: input.note }, actor);
+        }
+        if (inquiry.stage !== 'CONTRACTED') {
+          await tx.inquiry.update({ where: { id: inquiryId }, data: { stage: 'CONTRACTED' } });
+          await this.audit.record(
+            { actor, action: 'inquiry.stage_changed', entity: 'Inquiry', entityId: inquiryId, data: { from: inquiry.stage, to: 'CONTRACTED', label: 'Won' } },
+            tx,
+          );
+        }
+      },
+      { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted },
+    );
+  }
+
+  /** Locks the lot, checks bags are left, records the sale and updates the lot's count. */
+  private async allocateIn(
+    tx: Tx,
+    code: string,
+    input: { bags: number; buyerName: string; inquiryId?: string; note?: string },
+    actor: Actor,
+  ): Promise<void> {
+    await tx.$queryRaw`SELECT code FROM "GreenLot" WHERE code = ${code} FOR UPDATE`;
+    const lot = await tx.greenLot.findUnique({ where: { code }, include: { allocations: { where: { status: 'ACTIVE' } } } });
+    if (!lot) throw new NotFoundException(`No lot ${code}`);
+    const { available } = lotAvailability(lot.bagsTotal, lot.allocations.reduce((n, a) => n + a.bags, 0));
+    if (input.bags > available) throw new BadRequestException(`Only ${available} bags are left in ${code}.`);
+    await tx.lotAllocation.create({
+      data: {
+        lotCode: code,
+        bags: input.bags,
+        buyerName: input.buyerName.trim(),
+        inquiryId: input.inquiryId ?? null,
+        note: input.note?.trim() || null,
+        actor: actor.id,
+      },
+    });
+    await this.refreshLot(tx, code);
+    const data = { lotCode: code, bags: input.bags, buyer: input.buyerName };
+    await this.audit.record({ actor, action: 'lot.allocated', entity: 'GreenLot', entityId: code, data }, tx);
+    if (input.inquiryId) await this.audit.record({ actor, action: 'lot.allocated', entity: 'Inquiry', entityId: input.inquiryId, data }, tx);
   }
 
   async cancelAllocation(id: string, actor: Actor): Promise<void> {

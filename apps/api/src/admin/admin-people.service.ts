@@ -55,9 +55,7 @@ export class AdminPeopleService {
     const count = (s: string) => byStatus.find((g) => g.status === s)?._count._all ?? 0;
     const counts = await this.inventory.countsByVariant(variants.map((v) => v.id));
     return {
-      newOrders: count('paid'),
-      roasting: count('roasting'),
-      packed: count('packed'),
+      toSend: count('paid') + count('roasting') + count('packed'),
       awaitingPayment: count('awaiting_payment'),
       needsAttention: subs.filter((s) => attentionOf(s).needsAttention).length,
       newEnquiries: enquiries,

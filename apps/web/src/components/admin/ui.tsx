@@ -62,14 +62,15 @@ export function Panel({
   );
 }
 
+const TO_SEND_BADGE = 'border-cherry/40 bg-cherry/10 text-cherry';
 const ORDER_BADGE: Record<OrderStatus, string> = {
   'awaiting-payment': 'border-line-2 bg-paper-2 text-ink-3',
-  paid: 'border-cherry/40 bg-cherry/10 text-cherry',
-  roasting: 'border-sun/60 bg-[#f6e7c8] text-[#7a5410]',
-  packed: 'border-leaf/40 bg-leaf-3 text-leaf',
-  'out-for-delivery': 'border-ink/30 bg-ink text-paper',
+  paid: TO_SEND_BADGE,
+  roasting: TO_SEND_BADGE,
+  packed: TO_SEND_BADGE,
+  'out-for-delivery': 'border-leaf/40 bg-leaf-3 text-leaf',
   delivered: 'border-line-2 bg-white text-ink-2',
-  cancelled: 'border-line-2 bg-transparent text-ink-3 line-through decoration-ink-3/50',
+  cancelled: 'border-line-2 bg-transparent text-ink-3',
 };
 
 export function OrderStatusBadge({ status, refunded }: { status: OrderStatus; refunded?: boolean }) {
@@ -84,7 +85,7 @@ export function Badge({ children, className }: { children: ReactNode; className?
   return (
     <span
       className={cn(
-        'inline-flex items-center whitespace-nowrap rounded-full border px-2.5 py-[2px] font-mono text-[0.6875rem] font-medium uppercase tracking-[0.06em]',
+        'inline-flex items-center whitespace-nowrap rounded-full border px-2.5 py-[3px] font-sans text-xs font-medium',
         className ?? 'border-line-2 bg-paper-2 text-ink-2',
       )}
     >
@@ -247,5 +248,51 @@ export function Cell({ label, children, className, ...rest }: ComponentProps<'td
       {label && <span className="w-24 shrink-0 text-ink-3 md:hidden">{label}</span>}
       <span className="min-w-0">{children}</span>
     </td>
+  );
+}
+
+/* ───────────── Simpler screens: one clear next step, the rest folded away ───────────── */
+
+/** The one thing to do on this screen, at the top (e.g. "Pack and post it"). */
+export function NextStep({ title = 'Next step', children, className }: { title?: ReactNode; children: ReactNode; className?: string }) {
+  return (
+    <section className={cn('rounded-[4px] border-2 border-ink/80 bg-white p-4 sm:p-5', className)}>
+      <h2 className="mb-3 text-[1.05rem] font-semibold">{title}</h2>
+      {children}
+    </section>
+  );
+}
+
+/** Folded section for optional fields and rare details ("More details"). Works without JavaScript. */
+export function Collapsible({
+  summary,
+  children,
+  defaultOpen = false,
+  className,
+}: {
+  summary: ReactNode;
+  children: ReactNode;
+  defaultOpen?: boolean;
+  className?: string;
+}) {
+  return (
+    <details open={defaultOpen} className={cn('group rounded-[4px] border border-line bg-white/50', className)}>
+      <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 text-[0.9375rem] font-medium text-ink-2 hover:text-ink [&::-webkit-details-marker]:hidden">
+        {summary}
+        <span aria-hidden="true" className="text-ink-3 transition-transform group-open:rotate-180">
+          ▾
+        </span>
+      </summary>
+      <div className="border-t border-line px-4 pb-4 pt-4">{children}</div>
+    </details>
+  );
+}
+
+/** One grey line when the signed-in role can look but not change. */
+export function ReadOnlyNote({ role = 'Orders' }: { role?: string }) {
+  return (
+    <p className="rounded-[3px] bg-paper-2 px-3 py-2.5 text-sm text-ink-3">
+      You can view this. Changes need the {role} role. Ask the owner if you need it.
+    </p>
   );
 }

@@ -1,25 +1,14 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import {
-  FREQUENCY_LABEL,
-  GRIND_LABEL,
-  STATE_LABEL,
-  type AustralianState,
-  type Grind,
-  type StaffNoteView,
-  type SubscriptionFrequency,
-  type SubscriptionView,
-  formatMoney,
-} from '@boldstone/shared';
-import { ActionForm, SubmitButton } from '@/components/admin/action-form';
-import { ConfirmButton } from '@/components/admin/confirm-button';
+import { FREQUENCY_LABEL, type StaffNoteView, type SubscriptionView, formatMoney } from '@boldstone/shared';
 import { NotesPanel } from '@/components/admin/notes-panel';
 import { IfCan } from '@/components/admin/staff-context';
-import { Field, INPUT, KV, Notice, PageHeader, Panel, SELECT } from '@/components/admin/ui';
+import { KV, Notice, PageHeader, Panel } from '@/components/admin/ui';
 import { fmtDate, fmtDateTime, grindLabel, sizeLabel, todayIso } from '@/lib/admin-format';
 import { staffGet } from '@/lib/server-api';
 import { changeSubscription } from '../actions';
 import { SubscriptionStatusBadge } from '../status-badge';
+import { SubscriptionActions } from './subscription-actions';
 
 export const metadata: Metadata = { title: 'Subscription' };
 
@@ -73,9 +62,9 @@ export default async function SubscriptionPage({ params }: { params: Promise<{ i
                 ['Email', <a key="e" href={`mailto:${s.customer.email}`} className="underline underline-offset-2">{s.customer.email}</a>],
                 ['Coffee', `${s.quantity} × ${s.productName} ${sizeLabel(s.weightGrams)}, ${grindLabel(s.grind)}`],
                 ['How often', FREQUENCY_LABEL[s.frequency]],
-                ['Next charge', s.status === 'ACTIVE' ? fmtDate(s.nextChargeOn) : s.status === 'PAUSED' ? 'Paused' : '—'],
-                ['Price', `${formatMoney(s.price)} (${s.discountPct}% subscriber discount)`],
-                ['Card', s.hasSavedCard ? 'Saved for renewals' : 'No card saved'],
+                ['Next delivery charged', s.status === 'ACTIVE' ? fmtDate(s.nextChargeOn) : s.status === 'PAUSED' ? 'Paused' : '—'],
+                ['Price', `${formatMoney(s.price)} each delivery (${s.discountPct}% off for subscribing)`],
+                ['Card', s.hasSavedCard ? 'Saved' : 'No card saved: the customer needs to add one'],
                 [
                   'Delivers to',
                   s.address
@@ -118,122 +107,8 @@ export default async function SubscriptionPage({ params }: { params: Promise<{ i
 
         <div className="space-y-5">
           {live ? (
-            <IfCan permission="orders" otherwise={<Notice>Your role can see subscriptions but not change them.</Notice>}>
-              <Panel title="Change for the customer">
-                <p className="mb-4 text-sm text-ink-3">The customer gets an email whenever staff change their subscription.</p>
-
-                <div className="flex flex-wrap gap-2">
-                  {s.status === 'ACTIVE' && (
-                    <>
-                      <ActionForm action={action}>
-                        <input type="hidden" name="action" value="skip" />
-                        <SubmitButton variant="secondary" size="sm" pendingLabel="Skipping…">
-                          Skip next delivery
-                        </SubmitButton>
-                      </ActionForm>
-                      <ActionForm action={action}>
-                        <input type="hidden" name="action" value="pause" />
-                        <SubmitButton variant="secondary" size="sm" pendingLabel="Pausing…">
-                          Pause
-                        </SubmitButton>
-                      </ActionForm>
-                    </>
-                  )}
-                </div>
-
-                {s.status === 'PAUSED' && (
-                  <ActionForm action={action} className="mt-1 space-y-3">
-                    <input type="hidden" name="action" value="resume" />
-                    <Field label="Resume with a charge on" hint="Leave empty to keep the old date (or tomorrow if it has passed).">
-                      <input type="date" name="nextChargeOn" min={minDate} className={INPUT} />
-                    </Field>
-                    <SubmitButton size="sm" pendingLabel="Resuming…">
-                      Resume
-                    </SubmitButton>
-                  </ActionForm>
-                )}
-
-                {s.status === 'ACTIVE' && (
-                  <ActionForm action={action} className="mt-5 space-y-3 border-t border-line pt-4">
-                    <input type="hidden" name="action" value="change-date" />
-                    <Field label="Move the next charge to">
-                      <input type="date" name="nextChargeOn" min={minDate} defaultValue={s.nextChargeOn} required className={INPUT} />
-                    </Field>
-                    <SubmitButton size="sm" variant="secondary">
-                      Change date
-                    </SubmitButton>
-                  </ActionForm>
-                )}
-
-                <ActionForm action={action} className="mt-5 space-y-3 border-t border-line pt-4">
-                  <input type="hidden" name="action" value="change-item" />
-                  <p className="text-sm font-medium text-ink-2">From the next delivery</p>
-                  <div className="grid gap-3 sm:grid-cols-3 xl:grid-cols-1 2xl:grid-cols-3">
-                    <Field label="Beans or ground">
-                      <select name="grind" defaultValue={s.grind} className={SELECT}>
-                        {(Object.keys(GRIND_LABEL) as Grind[]).map((g) => (
-                          <option key={g} value={g}>
-                            {GRIND_LABEL[g]}
-                          </option>
-                        ))}
-                      </select>
-                    </Field>
-                    <Field label="Bags">
-                      <input type="number" name="quantity" min={1} max={10} defaultValue={s.quantity} className={INPUT} />
-                    </Field>
-                    <Field label="How often">
-                      <select name="frequency" defaultValue={s.frequency} className={SELECT}>
-                        {(Object.keys(FREQUENCY_LABEL) as SubscriptionFrequency[]).map((f) => (
-                          <option key={f} value={f}>
-                            {FREQUENCY_LABEL[f]}
-                          </option>
-                        ))}
-                      </select>
-                    </Field>
-                  </div>
-                  <SubmitButton size="sm" variant="secondary">
-                    Save changes
-                  </SubmitButton>
-                </ActionForm>
-
-                <ActionForm action={action} className="mt-5 space-y-3 border-t border-line pt-4">
-                  <input type="hidden" name="action" value="change-address" />
-                  <p className="text-sm font-medium text-ink-2">Delivery address</p>
-                  <Field label="Street address">
-                    <input name="line1" required defaultValue={s.address?.line1} autoComplete="off" className={INPUT} />
-                  </Field>
-                  <div className="grid gap-3 sm:grid-cols-[1fr_7rem_6rem]">
-                    <Field label="Suburb">
-                      <input name="suburb" required defaultValue={s.address?.suburb} className={INPUT} />
-                    </Field>
-                    <Field label="State">
-                      <select name="state" required defaultValue={s.address?.state ?? 'VIC'} className={SELECT}>
-                        {(Object.keys(STATE_LABEL) as AustralianState[]).map((st) => (
-                          <option key={st} value={st}>
-                            {st}
-                          </option>
-                        ))}
-                      </select>
-                    </Field>
-                    <Field label="Postcode">
-                      <input name="postcode" required inputMode="numeric" pattern="[0-9]{4}" maxLength={4} defaultValue={s.address?.postcode} className={INPUT} />
-                    </Field>
-                  </div>
-                  <Field label="Delivery notes" hint="Optional, for the courier.">
-                    <input name="directions" defaultValue={s.address?.directions} className={INPUT} />
-                  </Field>
-                  <SubmitButton size="sm" variant="secondary">
-                    Save address
-                  </SubmitButton>
-                </ActionForm>
-
-                <ActionForm action={action} className="mt-5 border-t border-line pt-4">
-                  <input type="hidden" name="action" value="cancel" />
-                  <ConfirmButton danger size="sm" question="Cancel for good?" confirmLabel="Yes, cancel it">
-                    Cancel subscription
-                  </ConfirmButton>
-                </ActionForm>
-              </Panel>
+            <IfCan permission="orders">
+              <SubscriptionActions s={s} action={action} minDate={minDate} />
             </IfCan>
           ) : (
             <Notice>This subscription is cancelled. The customer can start a new one from the shop.</Notice>

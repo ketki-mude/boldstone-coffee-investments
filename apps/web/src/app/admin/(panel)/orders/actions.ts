@@ -9,7 +9,7 @@ import { staffSend } from '@/lib/server-api';
 type OrderMove = 'paid' | 'roasting' | 'packed' | 'delivered';
 
 const MOVE_DONE: Record<OrderMove, string> = {
-  paid: 'Moved back to New.',
+  paid: 'Moved back to To send.',
   roasting: 'Marked roasting.',
   packed: 'Marked packed.',
   delivered: 'Marked delivered.',
@@ -19,10 +19,10 @@ function packWarning(result: PackResult | undefined): string {
   const missing = result?.missingTrace ?? [];
   if (missing.length === 0) return '';
   const what = [...new Set(missing.map((m) => `${m.productName} ${sizeLabel(m.weightGrams)}`))];
-  return ` No roast recorded for ${what.join(', ')}: record a roast to give these bags a trace code.`;
+  return ` (No roast recorded yet for ${what.join(', ')}, so those bags have no bag code. Record roasts under Coffees → Roasts & labels.)`;
 }
 
-/** Bulk or single: New → Roasting → Packed, Shipped → Delivered, or one step back. */
+/** Mark delivered (or, rarely, move an order back). */
 export async function moveOrders(
   numbers: string[],
   to: OrderMove,
@@ -46,7 +46,7 @@ export async function shipOrder(number: string, _prev: ActionResult | null, form
   refresh();
   return {
     ok: true,
-    message: `Shipped. The customer has been emailed${trackingNumber ? ' the tracking link' : ''}.${packWarning(res.data)}`,
+    message: `${number} sent. The customer has been emailed${trackingNumber ? ' the tracking link' : ''}.${packWarning(res.data)}`,
   };
 }
 
@@ -70,7 +70,7 @@ export async function cancelOrder(number: string, _prev: ActionResult | null, fo
   const refunded = res.data?.refunded ?? 0;
   return {
     ok: true,
-    message: refunded > 0 ? `Cancelled and $${(refunded / 100).toFixed(2)} refunded. The bags are back in stock.` : 'Cancelled.',
+    message: refunded > 0 ? `Cancelled and $${(refunded / 100).toFixed(2)} refunded. The bags are back in stock.` : 'Cancelled. The bags are back on sale.',
   };
 }
 
@@ -84,7 +84,7 @@ export async function sendReplacement(
   const res = await staffSend<{ number: string }>('POST', `/admin/orders/${encodeURIComponent(number)}/replacement`, { reason });
   if (!res.ok) return { ok: false, message: res.message };
   refresh();
-  return { ok: true, message: `Replacement ${res.data.number} created. It’s under New, ready to roast.`, data: res.data };
+  return { ok: true, message: `Free replacement ${res.data.number} created. It’s under To send.`, data: res.data };
 }
 
 export async function changeAddress(number: string, _prev: ActionResult | null, form: FormData): Promise<ActionResult> {
@@ -106,5 +106,5 @@ export async function resendEmail(number: string, _prev: ActionResult | null, fo
   const res = await staffSend('POST', `/admin/orders/${encodeURIComponent(number)}/resend`, { template });
   if (!res.ok) return { ok: false, message: res.message };
   refresh();
-  return { ok: true, message: 'Email sent again.' };
+  return { ok: true, message: 'Email sent to the customer again.' };
 }

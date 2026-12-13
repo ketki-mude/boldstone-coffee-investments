@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { ORDER_FLOW, ORDER_STATUS_CUSTOMER_LABEL, type OrderStatus } from '@boldstone/shared';
+import { CUSTOMER_FLOW, ORDER_STATUS_CUSTOMER_LABEL, type OrderStatus, customerStep } from '@boldstone/shared';
 import { cn } from '@/lib/format';
 
 /** Page title inside the account area. */
@@ -62,13 +62,13 @@ export function OrderStatusPill({ status, refunded = false }: { status: OrderSta
   );
 }
 
-/** Five short bars: received → roasting → packed → on its way → delivered. */
+/** Three short bars: order received → on its way → delivered. */
 export function OrderProgress({ status, className }: { status: OrderStatus; className?: string }) {
-  const at = ORDER_FLOW.indexOf(status);
+  const at = customerStep(status);
   if (at < 0) return null;
   return (
-    <div className={cn('flex gap-1', className)} role="img" aria-label={`Step ${at + 1} of ${ORDER_FLOW.length}: ${ORDER_STATUS_CUSTOMER_LABEL[status]}`}>
-      {ORDER_FLOW.map((s, i) => (
+    <div className={cn('flex gap-1', className)} role="img" aria-label={`Step ${at + 1} of ${CUSTOMER_FLOW.length}: ${ORDER_STATUS_CUSTOMER_LABEL[status]}`}>
+      {CUSTOMER_FLOW.map((s, i) => (
         <span key={s} className={cn('h-1.5 flex-1 rounded-full', i <= at ? 'bg-leaf' : 'bg-line')} />
       ))}
     </div>

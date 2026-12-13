@@ -5,6 +5,7 @@ import {
   type Grind,
   ORDER_TABS,
   type OrderTab,
+  TO_SEND_STATUSES,
   type StaffNoteView,
   type ToRoastRow,
   money,
@@ -30,8 +31,8 @@ import { PrismaService } from '../prisma/prisma.service.js';
 export const PAGE_SIZE = 25;
 
 export function tabWhere(tab: OrderTab): Prisma.OrderWhereInput {
-  const status = ORDER_TABS.find((t) => t.id === tab)?.status;
-  return status ? { status: toDb<DbOrderStatus>(status) } : {};
+  const statuses = ORDER_TABS.find((t) => t.id === tab)?.statuses;
+  return statuses ? { status: { in: statuses.map((s) => toDb<DbOrderStatus>(s)) } } : {};
 }
 
 export function searchWhere(q?: string): Prisma.OrderWhereInput {
@@ -51,14 +52,14 @@ export function searchWhere(q?: string): Prisma.OrderWhereInput {
 export class AdminOrdersService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async list(tab: OrderTab = 'new', q?: string, page = 1): Promise<AdminOrderList> {
+  async list(tab: OrderTab = 'to-send', q?: string, page = 1): Promise<AdminOrderList> {
     const where: Prisma.OrderWhereInput = { AND: [tabWhere(tab), searchWhere(q)] };
     const [rows, total, grouped, all] = await Promise.all([
       this.prisma.order.findMany({
         where,
         include: ORDER_LIST_INCLUDE,
-        // New orders: oldest first, so the longest-waiting gets packed first. Everything else: newest first.
-        orderBy: { createdAt: tab === 'new' || tab === 'roasting' || tab === 'packed' ? 'asc' : 'desc' },
+        // To send: oldest first, so the longest-waiting goes out first. Everything else: newest first.
+        orderBy: { createdAt: tab === 'to-send' ? 'asc' : 'desc' },
         skip: (Math.max(1, page) - 1) * PAGE_SIZE,
         take: PAGE_SIZE,
       }),
@@ -68,8 +69,8 @@ export class AdminOrdersService {
     ]);
     const counts = Object.fromEntries(ORDER_TABS.map((t) => [t.id, 0])) as Record<OrderTab, number>;
     for (const g of grouped) {
-      const tabId = ORDER_TABS.find((t) => t.status === fromDb(g.status))?.id;
-      if (tabId) counts[tabId] = g._count._all;
+      const tabId = ORDER_TABS.find((t) => t.statuses?.includes(fromDb(g.status)))?.id;
+      if (tabId) counts[tabId] += g._count._all;
     }
     counts.all = all;
     return { items: rows.map(toListItem), total, page, pageSize: PAGE_SIZE, counts };
@@ -134,10 +135,10 @@ export class AdminOrdersService {
     };
   }
 
-  /** Bags to roast for every New order, per coffee, size and grind. */
+  /** Bags ordered but not sent yet, per coffee, size and grind (the roasting list). */
   async toRoast(): Promise<ToRoastRow[]> {
     const lines = await this.prisma.orderLine.findMany({
-      where: { order: { status: 'paid' } },
+      where: { order: { status: { in: TO_SEND_STATUSES.map((s) => toDb<DbOrderStatus>(s)) } } },
       include: { variant: { include: { product: true } } },
     });
     const rows = new Map<string, ToRoastRow & { orderIds: Set<string> }>();

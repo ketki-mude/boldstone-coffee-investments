@@ -30,7 +30,7 @@ export default async function MyOrderPage({ params }: { params: Promise<{ number
             This order was cancelled{o.refunded.amount > 0 ? ` and ${formatMoney(o.refunded)} was refunded to your card` : ''}.
           </p>
         ) : (
-          <ol className="grid gap-3 sm:grid-cols-5" aria-label="Progress">
+          <ol className="grid gap-3 sm:grid-cols-3" aria-label="Progress">
             {o.steps.map((s) => (
               <li key={s.status} className={cn('border-t-2 pt-2', s.done ? 'border-leaf' : 'border-line-2')}>
                 <p className={cn('text-sm font-medium', s.done ? 'text-ink' : 'text-ink-3')}>{s.label}</p>

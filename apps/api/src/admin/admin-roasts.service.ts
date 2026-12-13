@@ -5,6 +5,7 @@ import { dbDateToIso, isoToDbDate, todayLocal } from '../common/dates.js';
 import { fromDb } from '../common/enum-map.js';
 import { nextNumber } from '../common/numbering.js';
 import { AuditService } from '../audit/audit.service.js';
+import { InventoryService } from '../inventory/inventory.service.js';
 import { sizeLabel } from '../orders/order-rules.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 
@@ -16,18 +17,22 @@ export interface RoastInput {
   greenKg: number;
   roastedKg?: number;
   notes?: string;
+  /** Bags packed from this roast, per size in grams. Added to stock in the same step (optional). */
+  bags?: Record<number, number>;
 }
 
 /**
- * Recording a roast is what gives real bags their trace code. One roast batch → one trace
- * code per bag size, printed on the bag labels (QR to /trace/<code>). When orders are packed,
- * each line gets the code of the latest roast of that coffee and size.
+ * Recording a roast is what gives real bags their trace code (the "bag code"). One roast batch →
+ * one code per bag size, printed on the bag labels (QR to /trace/<code>). When orders are sent,
+ * each bag gets the code of the latest roast of that coffee and size. If the team packs bags
+ * from the roast straight away, the same step adds them to stock.
  */
 @Injectable()
 export class AdminRoastsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
+    private readonly inventory: InventoryService,
   ) {}
 
   async list(limit = 50): Promise<RoastView[]> {
@@ -74,6 +79,17 @@ export class AdminRoastsService {
       throw new BadRequestException('Best before must be after the roast date.');
     }
     if (!(input.greenKg > 0)) throw new BadRequestException('Enter the green coffee weight in kg.');
+    const packed = Object.entries(input.bags ?? {})
+      .map(([grams, bags]) => ({ grams: Number(grams), bags }))
+      .filter((p) => p.bags !== 0);
+    for (const p of packed) {
+      if (!Number.isInteger(p.bags) || p.bags < 0 || p.bags > 10000) {
+        throw new BadRequestException('Bags packed must be a whole number, 0 or more.');
+      }
+      if (!product.variants.some((v) => v.weightGrams === p.grams)) {
+        throw new BadRequestException(`${product.name} isn't sold in ${sizeLabel(p.grams)}.`);
+      }
+    }
 
     const code = await this.prisma.$transaction(async (tx) => {
       const batchCode = await nextNumber(tx, 'RB', now);
@@ -125,8 +141,19 @@ export class AdminRoastsService {
           },
         });
       }
+      // Bags packed from this roast go into stock now.
+      for (const p of packed) {
+        const variant = product.variants.find((v) => v.weightGrams === p.grams)!;
+        await this.inventory.receive(tx, variant.id, p.bags, actor.id, `From roast ${batchCode}`);
+      }
       await this.audit.record(
-        { actor, action: 'roast.recorded', entity: 'RoastBatch', entityId: batchCode, data: { productId: product.id, lotCode, roastedOn: input.roastedOn } },
+        {
+          actor,
+          action: 'roast.recorded',
+          entity: 'RoastBatch',
+          entityId: batchCode,
+          data: { productId: product.id, lotCode, roastedOn: input.roastedOn, bags: Object.fromEntries(packed.map((p) => [p.grams, p.bags])) },
+        },
         tx,
       );
       return batchCode;

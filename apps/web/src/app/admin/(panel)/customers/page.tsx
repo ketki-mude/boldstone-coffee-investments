@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { type AdminCustomerListItem, type Paged, formatMoney } from '@boldstone/shared';
+import { SectionTabs } from '@/components/admin/admin-nav';
 import { IfCan } from '@/components/admin/staff-context';
 import { Badge, Cell, Empty, PageHeader, Pagination, Row, SearchForm, Table } from '@/components/admin/ui';
 import { buttonClass } from '@/components/ui';
@@ -17,10 +18,11 @@ export default async function CustomersPage({ searchParams }: { searchParams: Pr
 
   return (
     <>
+      <SectionTabs group="customers" />
       <PageHeader title="Customers" eyebrow={`${data.total} customer${data.total === 1 ? '' : 's'}`}>
-        <IfCan permission="export">
-          <a href="/admin/export/customers" className={buttonClass('secondary', 'sm')}>
-            Download CSV
+        <IfCan permission="export" otherwise={null}>
+          <a href="/admin/export/customers" className={buttonClass('ghost', 'sm')}>
+            Download all (CSV)
           </a>
         </IfCan>
       </PageHeader>
@@ -37,7 +39,7 @@ export default async function CustomersPage({ searchParams }: { searchParams: Pr
                   {c.fullName || c.email}
                 </Link>
                 <span className="block text-xs text-ink-3">{c.email}</span>
-                {c.signedIn && <Badge className="mt-1 border-leaf/40 bg-leaf-3 text-leaf">Google account</Badge>}
+                {c.signedIn && <Badge className="mt-1 border-leaf/40 bg-leaf-3 text-leaf">Has an account</Badge>}
               </Cell>
               <Cell label="Phone">{c.phone || '—'}</Cell>
               <Cell label="Orders" className="tabular">

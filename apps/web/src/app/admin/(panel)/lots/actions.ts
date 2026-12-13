@@ -28,7 +28,7 @@ export async function allocateBags(code: string, _prev: ActionResult | null, for
   if (!res.ok) return { ok: false, message: res.message };
   revalidatePath('/', 'layout');
   refresh();
-  return { ok: true, message: `${bags} bag${bags === 1 ? '' : 's'} allocated to ${buyerName}.` };
+  return { ok: true, message: `${bags} bag${bags === 1 ? '' : 's'} sold to ${buyerName} and taken off the lot.` };
 }
 
 /** Give allocated bags back to the lot. */
@@ -37,5 +37,5 @@ export async function cancelAllocation(id: string, _prev: ActionResult | null, _
   if (!res.ok) return { ok: false, message: res.message };
   revalidatePath('/', 'layout');
   refresh();
-  return { ok: true, message: 'Allocation cancelled. The bags are available again.' };
+  return { ok: true, message: 'Undone. The bags are back on the lot.' };
 }

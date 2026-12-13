@@ -1,22 +1,17 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import {
-  type AdminInquiry,
-  type AdminLotListItem,
-  INQUIRY_STAGES,
-  INQUIRY_STAGE_LABEL,
-  INQUIRY_TYPE_LABEL,
-} from '@boldstone/shared';
-import { ActionForm, SubmitButton } from '@/components/admin/action-form';
+import { type AdminInquiry, type AdminLotListItem, INQUIRY_TYPE_LABEL } from '@boldstone/shared';
+import { ActionForm } from '@/components/admin/action-form';
 import { ConfirmButton } from '@/components/admin/confirm-button';
 import { NotesPanel } from '@/components/admin/notes-panel';
 import { IfCan } from '@/components/admin/staff-context';
 import { Timeline } from '@/components/admin/timeline';
-import { Badge, Field, INPUT, KV, Notice, PageHeader, Panel, SELECT } from '@/components/admin/ui';
+import { Badge, Collapsible, KV, PageHeader, Panel } from '@/components/admin/ui';
 import { fmtDate, fmtDateTime } from '@/lib/admin-format';
 import { staffGet } from '@/lib/server-api';
-import { allocateBags, cancelAllocation, setStage } from '../actions';
+import { cancelAllocation } from '../actions';
 import { StageBadge } from '../stage-badge';
+import { EnquiryNextStep } from './enquiry-actions';
 
 export const metadata: Metadata = { title: 'Enquiry' };
 
@@ -28,14 +23,11 @@ export default async function EnquiryPage({ params }: { params: Promise<{ id: st
     staffGet<AdminInquiry>(`/admin/enquiries/${encodeURIComponent(id)}`),
     staffGet<AdminLotListItem[]>('/admin/lots'),
   ]);
-  const openLots = lots.filter((l) => l.bagsAvailable > 0);
-  // Lots the buyer asked about come first in the list.
-  const sortedLots = [...openLots].sort((a, b) => Number(e.lotCodes.includes(b.code)) - Number(e.lotCodes.includes(a.code)));
   const activeBags = e.allocations.filter((a) => a.status === 'ACTIVE').reduce((n, a) => n + a.bags, 0);
 
   return (
     <>
-      <PageHeader eyebrow={`${INQUIRY_TYPE_LABEL[e.type]} · ${e.reference}`} title={e.company} back={{ href: '/admin/enquiries', label: 'Enquiries' }}>
+      <PageHeader eyebrow={`${INQUIRY_TYPE_LABEL[e.type]} · ${e.reference}`} title={e.company || e.contactName} back={{ href: '/admin/enquiries', label: 'Enquiries' }}>
         <StageBadge stage={e.stage} />
       </PageHeader>
 
@@ -65,10 +57,9 @@ export default async function EnquiryPage({ params }: { params: Promise<{ id: st
             )}
           </Panel>
 
-          <Panel title="Green coffee allocated" actions={activeBags > 0 ? <span className="text-sm text-ink-3">{activeBags} bags in total</span> : undefined}>
-            {e.allocations.length === 0 ? (
-              <p className="text-sm text-ink-3">No bags allocated to this buyer yet.</p>
-            ) : (
+          {e.allocations.length > 0 && (
+          <Panel title="Green coffee sold to them" actions={activeBags > 0 ? <span className="text-sm text-ink-3">{activeBags} bags in all</span> : undefined}>
+            {(
               <ul className="divide-y divide-line">
                 {e.allocations.map((a) => (
                   <li key={a.id} className="flex flex-wrap items-center justify-between gap-3 py-2.5">
@@ -84,72 +75,31 @@ export default async function EnquiryPage({ params }: { params: Promise<{ id: st
                       </span>
                     </div>
                     {a.status === 'ACTIVE' ? (
-                      <IfCan permission="orders">
+                      <IfCan permission="orders" otherwise={null}>
                         <ActionForm action={cancelAllocation.bind(null, a.id)}>
-                          <ConfirmButton danger size="sm" question="Give these bags back?" confirmLabel="Yes, cancel">
-                            Cancel allocation
+                          <ConfirmButton danger size="sm" question="Undo this sale and put the bags back on the lot?" confirmLabel="Yes, undo">
+                            Undo
                           </ConfirmButton>
                         </ActionForm>
                       </IfCan>
                     ) : (
-                      <Badge>Cancelled</Badge>
+                      <Badge>Undone</Badge>
                     )}
                   </li>
                 ))}
               </ul>
             )}
           </Panel>
+          )}
 
-          <Timeline entries={e.timeline} />
+          <Collapsible summary="History: everything that happened to this enquiry">
+            <Timeline entries={e.timeline} />
+          </Collapsible>
         </div>
 
         <div className="space-y-5">
-          <IfCan permission="orders" otherwise={<Notice>Your role can see enquiries but not change them.</Notice>}>
-            <Panel title="Stage">
-              <ActionForm action={setStage.bind(null, e.id)} className="flex flex-wrap items-end gap-2">
-                <Field label="Where this stands" className="min-w-0 flex-1">
-                  <select name="stage" defaultValue={e.stage} className={SELECT}>
-                    {INQUIRY_STAGES.map((s) => (
-                      <option key={s} value={s}>
-                        {INQUIRY_STAGE_LABEL[s]}
-                      </option>
-                    ))}
-                  </select>
-                </Field>
-                <SubmitButton variant="secondary">Save</SubmitButton>
-              </ActionForm>
-            </Panel>
-
-            <Panel title="Allocate bags">
-              {sortedLots.length === 0 ? (
-                <p className="text-sm text-ink-3">No green lots have bags left.</p>
-              ) : (
-                <ActionForm action={allocateBags.bind(null, e.id)} resetOnSuccess className="space-y-3">
-                  <p className="text-sm text-ink-3">When a deal is agreed, set the bags aside so they come off the lot’s count.</p>
-                  <Field label="Lot">
-                    <select name="lotCode" required defaultValue={sortedLots[0]?.code} className={SELECT}>
-                      {sortedLots.map((l) => (
-                        <option key={l.code} value={l.code}>
-                          {l.code} · {l.name} · {l.bagsAvailable} left{e.lotCodes.includes(l.code) ? ' (asked about)' : ''}
-                        </option>
-                      ))}
-                    </select>
-                  </Field>
-                  <div className="grid gap-3 sm:grid-cols-[7rem_1fr] xl:grid-cols-1 2xl:grid-cols-[7rem_1fr]">
-                    <Field label="Bags">
-                      <input type="number" name="bags" min={1} required defaultValue={e.volumeBags ?? undefined} className={INPUT} />
-                    </Field>
-                    <Field label="For">
-                      <input name="buyerName" required defaultValue={e.company} className={INPUT} />
-                    </Field>
-                  </div>
-                  <Field label="Note" hint="Optional, e.g. contract number or shipment month.">
-                    <input name="note" className={INPUT} />
-                  </Field>
-                  <SubmitButton pendingLabel="Allocating…">Allocate bags</SubmitButton>
-                </ActionForm>
-              )}
-            </Panel>
+          <IfCan permission="orders">
+            <EnquiryNextStep e={e} lots={lots} />
           </IfCan>
 
           <NotesPanel entity="Inquiry" entityId={e.id} notes={e.notes} />

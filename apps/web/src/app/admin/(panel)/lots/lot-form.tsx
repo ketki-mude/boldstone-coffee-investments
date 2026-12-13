@@ -16,7 +16,7 @@ import {
 } from '@boldstone/shared';
 import { FormMessage } from '@/components/admin/action-form';
 import { useStaff } from '@/components/admin/staff-context';
-import { Field, INPUT, Panel, SELECT, TEXTAREA } from '@/components/admin/ui';
+import { Collapsible, Field, INPUT, Panel, SELECT, TEXTAREA } from '@/components/admin/ui';
 import { buttonClass } from '@/components/ui';
 import type { ActionResult } from '@/lib/action-result';
 import { saveLot } from './actions';
@@ -140,7 +140,7 @@ export function LotForm({
       <fieldset disabled={!canSave || pending} className="min-w-0 space-y-5">
         {!canSave && (
           <p className="rounded-[3px] border border-line-2 bg-paper-2 px-3 py-2.5 text-sm text-ink-2">
-            You can look, but only the Content role can change lots.
+            You can view this. Changes to lots need the Content role. Ask the owner if you need it.
           </p>
         )}
 
@@ -192,7 +192,7 @@ export function LotForm({
                 ))}
               </select>
             </Field>
-            <Field label="Farm" hint="Needed for trace codes on roasted bags.">
+            <Field label="Farm" hint="Customers see the farm when they scan a bag.">
               <select {...text('farmId')} className={SELECT}>
                 <option value="">Not linked</option>
                 {farmsHere.map((x) => (
@@ -225,7 +225,7 @@ export function LotForm({
             <Field label="Bag type">
               <input {...text('bagType')} maxLength={80} className={INPUT} placeholder="e.g. GrainPro-lined jute" />
             </Field>
-            <Field label="Total bags" hint={code ? 'Can’t go below what’s already allocated.' : undefined}>
+            <Field label="Total bags" hint={code ? 'Can’t go below what’s already sold.' : undefined}>
               <input {...text('bagsTotal')} type="number" min={1} step={1} required className={INPUT} />
             </Field>
             <Field label="Minimum order (bags)">
@@ -239,7 +239,7 @@ export function LotForm({
             <Field label="Warehouse">
               <input {...text('warehouse')} required maxLength={120} className={INPUT} placeholder="e.g. Kampala" />
             </Field>
-            <Field label="Incoterms" hint="Separate with commas.">
+            <Field label="Trade terms (Incoterms)" hint="e.g. FOB Mombasa, FCA Kampala. Separate with commas.">
               <input {...text('incoterms')} className={INPUT} placeholder="e.g. FOB Mombasa, FCA Kampala" />
             </Field>
             <Field label="Shipment window">
@@ -269,7 +269,7 @@ export function LotForm({
           )}
         </Panel>
 
-        <Panel title="Quality (optional)">
+        <Collapsible summary="Quality report (optional): cup score, moisture, screen size, altitude">
           <p className="-mt-1 mb-3 text-sm text-ink-3">Leave blank until the cupping report is in. The website says “coming soon” instead.</p>
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             <Field label="Cup score">
@@ -293,14 +293,14 @@ export function LotForm({
               </Field>
             </div>
           </div>
-        </Panel>
+        </Collapsible>
 
         <Panel title="For buyers">
           <div className="grid gap-4">
             <Field label="Summary" hint="A few sentences shown on the lot’s page.">
               <textarea {...text('summary')} required maxLength={1200} rows={4} className={TEXTAREA} />
             </Field>
-            <Field label="Status" hint="Sold out is set automatically when every bag is allocated." className="max-w-xs">
+            <Field label="Status" hint="Sold out is set automatically when every bag is sold." className="max-w-xs">
               <select {...text('status')} className={SELECT}>
                 {STATUSES.map((s) => (
                   <option key={s} value={s}>

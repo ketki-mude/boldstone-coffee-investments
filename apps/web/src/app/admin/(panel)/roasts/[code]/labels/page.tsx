@@ -36,7 +36,7 @@ export default async function BagLabelsPage({ params }: Params) {
   return (
     <div className="print-sheet">
       <PageHeader
-        back={{ href: '/admin/roasts', label: 'Roasts' }}
+        back={{ href: '/admin/roasts', label: 'Roasts & labels' }}
         eyebrow={`Roast ${roast.code} · ${fmtDate(roast.roastedOn)}`}
         title="Bag labels"
       >
@@ -46,8 +46,7 @@ export default async function BagLabelsPage({ params }: Params) {
       <div className="no-print mb-5 space-y-4">
         {!configured && (
           <Notice tone="warn">
-            The QR codes point to {origin}. Set NEXT_PUBLIC_SITE_URL to the shop’s real web address before printing labels
-            for real bags.
+            These labels link to {origin}, which isn’t the live shop. Ask the developer to set the shop’s web address before printing labels for real bags.
           </Notice>
         )}
         <Panel title="This roast">
@@ -55,7 +54,7 @@ export default async function BagLabelsPage({ params }: Params) {
             items={[
               ['Coffee', roast.productName],
               ['Roast', ROAST_LABEL[roast.roastLevel]],
-              ['Green lot', roast.lotCode ? <span className="font-mono">{roast.lotCode}</span> : ''],
+              ['Green coffee from', roast.lotCode ? <span className="font-mono">{roast.lotCode}</span> : ''],
               ['Green coffee', `${roast.greenKg} kg`],
               ['Roasted coffee', roast.roastedKg !== undefined ? `${roast.roastedKg} kg` : ''],
               ['Notes', roast.notes ?? ''],
