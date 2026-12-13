@@ -32,6 +32,9 @@ import { describeShortfall, findShortfalls, normaliseLines, validateLines } from
 interface PlacedOrder {
   orderId: string;
   orderNumber: string;
+  customerId: string;
+  providerCustomerId: string | null;
+  startsSubscription: boolean;
   confirmation: Omit<OrderConfirmation, 'nextStep'>;
 }
 
@@ -65,16 +68,30 @@ export class CheckoutService {
 
     // Start the payment outside the transaction.
     let instructions: string;
+    let clientSecret: string | undefined;
     try {
       const intent = await this.provider.createPayment({
         orderId: placed.orderId,
         orderNumber: placed.orderNumber,
         amount: placed.confirmation.total,
         method: request.payment,
-        customer: { fullName: request.customer.fullName, email, phone: request.customer.phone },
+        customer: {
+          fullName: request.customer.fullName,
+          email,
+          phone: request.customer.phone,
+          providerCustomerId: placed.providerCustomerId,
+        },
+        saveMethodForRenewals: placed.startsSubscription,
       });
+      if (intent.providerCustomerId && intent.providerCustomerId !== placed.providerCustomerId) {
+        await this.prisma.customer.update({
+          where: { id: placed.customerId },
+          data: { stripeCustomerId: intent.providerCustomerId },
+        });
+      }
       await this.payments.recordIntent(placed.orderId, request.payment, placed.confirmation.total, intent, actor);
       instructions = intent.instructions;
+      clientSecret = intent.clientSecret;
     } catch (err) {
       this.logger.error(`Payment start failed for ${placed.orderNumber}: ${(err as Error).message}`);
       await this.cancel(placed.orderId, actor, 'Payment could not be started');
@@ -88,7 +105,7 @@ export class CheckoutService {
       data: { orderNumber: placed.orderNumber, total: placed.confirmation.total },
     });
 
-    return { ...placed.confirmation, nextStep: instructions };
+    return { ...placed.confirmation, nextStep: instructions, ...(clientSecret ? { paymentClientSecret: clientSecret } : {}) };
   }
 
   private async placeOrder(
@@ -130,6 +147,14 @@ export class CheckoutService {
           update: { fullName: request.customer.fullName.trim(), phone: request.customer.phone.trim() },
         });
 
+        const address = {
+          deliveryLine1: request.delivery.line1.trim(),
+          deliverySuburb: request.delivery.suburb.trim(),
+          deliveryState: request.delivery.state,
+          deliveryPostcode: request.delivery.postcode.trim(),
+          deliveryDirections: request.delivery.directions?.trim() || null,
+        };
+
         const orderNumber = await nextNumber(tx, 'BS', now);
         const order = await tx.order.create({
           data: {
@@ -143,12 +168,10 @@ export class CheckoutService {
             totalAmount: totals.total.amount,
             paymentMethod: toDb(request.payment),
             deliveryZone: toDb(request.delivery.zone),
-            deliveryDistrict: request.delivery.district.trim(),
-            deliveryArea: request.delivery.area.trim(),
-            deliveryDirections: request.delivery.directions?.trim() || null,
+            ...address,
             giftMessage: request.giftMessage?.trim() || null,
             businessName: request.business?.companyName.trim() || null,
-            businessTin: request.business?.tin?.trim() || null,
+            businessTin: request.business?.abn?.replace(/\s/g, '') || null,
             invoiceRequested: request.business?.invoice ?? false,
             lines: {
               create: totals.lines.map((pl) => ({
@@ -192,9 +215,7 @@ export class CheckoutService {
               discountPct: pl.product.subscriptionDiscountPct,
               paymentMethod: toDb(request.payment),
               deliveryZone: toDb(request.delivery.zone),
-              deliveryDistrict: request.delivery.district.trim(),
-              deliveryArea: request.delivery.area.trim(),
-              deliveryDirections: request.delivery.directions?.trim() || null,
+              ...address,
               originOrderId: order.id,
               cycles: { create: { chargeOn: isoToDbDate(chargeOn), status: 'SCHEDULED' } },
             },
@@ -232,6 +253,9 @@ export class CheckoutService {
         return {
           orderId: order.id,
           orderNumber,
+          customerId: customer.id,
+          providerCustomerId: customer.stripeCustomerId,
+          startsSubscription: firstSubscription !== undefined,
           confirmation: {
             orderNumber,
             status: 'awaiting-payment',

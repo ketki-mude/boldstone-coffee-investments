@@ -11,18 +11,18 @@ import { altitude, cn } from '@/lib/format';
 export const metadata: Metadata = {
   title: 'Origins — farms and growers',
   description:
-    'The Boldstone Kyenjojo estate and partner growers in Kabarole, Kyegegwa, Kamwenge and the Rwenzori foothills of Western Uganda.',
+    'Legacy Coffee Estate and the farmer co-operatives we buy from in Kyenjojo, Kyegegwa and Fort Portal, Western Uganda.',
 };
 
 const FARM_PHOTO: Record<string, string> = {
-  'kyenjojo-estate': 'shade',
-  'tooro-smallholders': 'picking',
-  'rwenzori-growers': 'picking-2',
-  'kamwenge-growers': 'cherries',
+  'legacy-coffee-estate': 'drying',
 };
 
 export default async function OriginsPage() {
   const [regions, farms] = await Promise.all([getRegions(), getFarms()]);
+  // Farms with a full profile get their own section; the rest are listed until their details arrive.
+  const profiled = farms.filter((f) => f.story);
+  const partners = farms.filter((f) => !f.story);
 
   return (
     <>
@@ -57,7 +57,7 @@ export default async function OriginsPage() {
       {/* Farms */}
       <section className="py-16 lg:py-24">
         <div className="container-x space-y-20 lg:space-y-28">
-          {farms.map((f, i) => {
+          {profiled.map((f, i) => {
             const region = regions.find((r) => r.id === f.regionId);
             const farmLots = lots.filter((l) => l.farmId === f.id);
             const farmProducts = products.filter((p) => p.farmId === f.id);
@@ -76,17 +76,23 @@ export default async function OriginsPage() {
                   <h2 className="mt-3 text-[2.2rem] leading-[1.05] sm:text-[2.8rem]">{f.name}</h2>
                   <p className="mt-4 text-[1.0625rem] leading-relaxed text-ink-2">{f.story}</p>
                   <dl className="mt-8 grid grid-cols-2 gap-x-6 gap-y-5 border-t border-line pt-6 sm:grid-cols-4">
+                    {f.altitudeM && (
+                      <div>
+                        <dt className="eyebrow text-ink-3">Altitude</dt>
+                        <dd className="mt-1">{altitude(f.altitudeM)}</dd>
+                      </div>
+                    )}
+                    {f.acres && (
+                      <div>
+                        <dt className="eyebrow text-ink-3">Area</dt>
+                        <dd className="mt-1">{f.acres} acres</dd>
+                      </div>
+                    )}
                     <div>
-                      <dt className="eyebrow text-ink-3">Altitude</dt>
-                      <dd className="mt-1">{altitude(f.altitudeM)}</dd>
-                    </div>
-                    <div>
-                      <dt className="eyebrow text-ink-3">Area</dt>
-                      <dd className="mt-1">{f.acres} acres</dd>
-                    </div>
-                    <div>
-                      <dt className="eyebrow text-ink-3">Growers</dt>
-                      <dd className="mt-1">{f.producers > 1 ? `${f.producers}+` : 'Estate team'}</dd>
+                      <dt className="eyebrow text-ink-3">Grown by</dt>
+                      <dd className="mt-1">
+                        {f.grownBy ?? (f.producers && f.producers > 1 ? `${f.producers}+ growers` : 'Estate team')}
+                      </dd>
                     </div>
                     <div>
                       <dt className="eyebrow text-ink-3">Grows</dt>
@@ -100,7 +106,7 @@ export default async function OriginsPage() {
                       </li>
                     ))}
                   </ul>
-                  <p className="mt-4 text-sm text-ink-3">Shade trees: {f.shadeTrees.join(', ')}</p>
+                  {f.shadeTrees.length > 0 && <p className="mt-4 text-sm text-ink-3">Shade trees: {f.shadeTrees.join(', ')}</p>}
                   {(farmLots.length > 0 || farmProducts.length > 0) && (
                     <div className="mt-8 flex flex-wrap gap-2">
                       {farmProducts.map((p) => (
@@ -120,6 +126,27 @@ export default async function OriginsPage() {
               </article>
             );
           })}
+
+          {partners.length > 0 && (
+            <div>
+              <p className="eyebrow text-ink-3">Co-operatives and partner farms</p>
+              <h2 className="mt-3 text-[2.2rem] leading-[1.05] sm:text-[2.8rem]">Who else we buy from</h2>
+              <ul className="mt-8 grid gap-px overflow-hidden rounded-[3px] border border-line bg-line sm:grid-cols-2 lg:grid-cols-3">
+                {partners.map((f) => {
+                  const region = regions.find((r) => r.id === f.regionId);
+                  return (
+                    <li key={f.id} id={f.id} className="scroll-mt-28 bg-paper p-6">
+                      <p className="eyebrow text-ink-3">
+                        {FARM_TYPE_LABEL[f.type]} · {region?.name}
+                      </p>
+                      <p className="mt-2 font-display text-xl leading-snug">{f.name}</p>
+                      <p className="mt-2 text-sm text-ink-3">{f.summary}</p>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          )}
         </div>
       </section>
 

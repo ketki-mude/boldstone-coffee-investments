@@ -109,9 +109,9 @@ export function CoffeeFinder({ products }: { products: Product[] }) {
               <ProductBag product={match} className="w-36 animate-[fadeUp_.6s_ease-out]" idSuffix="-finder" />
               <p className="eyebrow mt-4 text-sun">Your match</p>
               <p className="mt-1 font-display text-2xl">{match.name}</p>
-              <p className="mt-1 text-sm text-paper/70">{match.tastingNotes.join(', ')}</p>
+              {match.tastingNotes.length > 0 && <p className="mt-1 text-sm text-paper/70">{match.tastingNotes.join(', ')}</p>}
               <p className="mt-3 text-sm text-paper/60">
-                Ask for it ground for {BREW_LABEL[brew].toLowerCase()}: {GRIND_LABEL[BREW_GUIDES[brew].grind].toLowerCase()}.
+                For {BREW_LABEL[brew].toLowerCase()}, choose {GRIND_LABEL[BREW_GUIDES[brew].grind]}.
               </p>
               <Link
                 href={`/shop/${match.slug}?grind=${BREW_GUIDES[brew].grind}`}

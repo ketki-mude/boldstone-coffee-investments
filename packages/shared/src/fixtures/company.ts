@@ -1,17 +1,23 @@
-import { money } from '../money';
+import { dollars } from '../money';
 import type { DeliveryZone } from '../types';
 
 /** Company information — taken from the manager's reference site (see docs/content-from-reference-site.md). */
 export const company = {
   name: 'Boldstone',
+  /** Name shown to shoppers, e.g. in the footer copyright line. */
+  brand: 'Boldstone Coffee',
   legalName: 'Boldstone Property Investments LLC',
   tagline: 'The #1 Source of Traceable & Sustainably Grown Coffee',
   mission: 'To farm and help bring African grown coffee to local and global markets.',
   oneLiner:
     'A diversified alternative asset investment firm with specialist expertise in commercial coffee farming, processing and trade in Uganda and East Africa.',
   office: 'Nyabukara, Fort Portal, Uganda',
+  roastery: 'Melbourne, Australia',
   email: 'boldstone.investments@gmail.com',
-  phones: ['+256 785 688 921', '+256 787 964 572'],
+  phones: [
+    { label: 'Australia', number: '+61 413 008 254' },
+    { label: 'Uganda', number: '+256 785 688 921' },
+  ],
   whatsapp: 'https://wa.me/256785688921',
   operatingDistricts: ['Kabarole', 'Kyenjojo', 'Kyegegwa', 'Kamwenge'],
   numbers: [
@@ -43,43 +49,22 @@ export const company = {
     { name: 'Patrick Muhereza', role: 'Head of Coffee Business' },
     { name: 'Jonathan Byaruhanga', role: 'Head of Agronomy' },
     { name: 'Okwiiri Expedito', role: 'Head of International Partnerships' },
-    { name: 'Nelson Gumisiriza', role: 'Investor' },
-    { name: 'Sabira Ssemata', role: 'Backend Software Engineer' },
-    { name: 'Habib Tumwesige', role: 'Frontend Software Engineer' },
-  ],
+    // PLACEHOLDER roles until Moses confirms them. Peter's role is left empty (hidden) until then.
+    { name: 'Peter Martin Leong', role: '' },
+    { name: 'Ketki Mude', role: 'Software Engineer' },
+  ] as { name: string; role: string; photo?: string }[],
 } as const;
 
-/** PLACEHOLDER delivery fees — to be confirmed by the team. */
+/** PLACEHOLDER delivery fee and times: the team is still choosing the courier (Q9 in Moses's answers). */
 export const deliveryZones: DeliveryZone[] = [
   {
-    id: 'fort-portal',
-    name: 'Fort Portal & Tooro',
-    detail: 'Kabarole, Kyenjojo, Kamwenge, Kyegegwa',
-    eta: 'Same or next day',
-    fee: money(5000),
-  },
-  {
-    id: 'kampala',
-    name: 'Kampala, Wakiso & Entebbe',
-    detail: 'Delivered to your door by courier',
-    eta: '1–2 days',
-    fee: money(10000),
-  },
-  {
-    id: 'upcountry',
-    name: 'Rest of Uganda',
-    detail: 'Courier or bus parcel to your town',
-    eta: '2–4 days',
-    fee: money(15000),
-  },
-  {
-    id: 'pickup',
-    name: 'Pick up in Fort Portal',
-    detail: 'Boldstone office, Nyabukara',
-    eta: 'Ready within 24 hours',
-    fee: money(0),
+    id: 'australia',
+    name: 'Australia-wide delivery',
+    detail: 'Tracked delivery to your door',
+    eta: '2–6 business days',
+    fee: dollars(9.95),
   },
 ];
 
-/** Orders at or above this subtotal get free delivery (not upcountry). */
-export const FREE_DELIVERY_THRESHOLD = money(150000);
+/** Orders at or above this amount (after subscription discounts) get free delivery. */
+export const FREE_DELIVERY_THRESHOLD = dollars(100);

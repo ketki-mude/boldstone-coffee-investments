@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { company } from '@boldstone/shared';
-import { showSampleBadges } from '@/lib/format';
+import { showSampleBadges, telHref } from '@/lib/format';
 import { NewsletterForm } from './newsletter-form';
 import { Wordmark } from './wordmark';
 
@@ -14,7 +14,7 @@ const COLUMNS = [
     ],
   },
   {
-    title: 'For business',
+    title: 'For Business',
     links: [
       { href: '/wholesale', label: 'Wholesale for cafés & offices' },
       { href: '/green-coffee', label: 'Green coffee lots' },
@@ -24,7 +24,7 @@ const COLUMNS = [
   {
     title: 'Boldstone',
     links: [
-      { href: '/about', label: 'Our story' },
+      { href: '/about', label: 'Our Story' },
       { href: '/origins', label: 'Farms & origins' },
       { href: '/contact', label: 'Contact' },
     ],
@@ -63,15 +63,19 @@ export function SiteFooter() {
 
       <div className="container-x grid grid-cols-2 gap-x-6 gap-y-8 py-12 lg:grid-cols-4">
         <div>
-          <p className="eyebrow text-paper/55">Visit</p>
-          <p className="mt-3 text-paper/85">{company.office}</p>
+          <p className="eyebrow text-paper/55">Where we are</p>
+          <p className="mt-3 text-paper/85">
+            Roasted in {company.roastery}
+            <br />
+            Grown around {company.office.split(', ').slice(-2).join(', ')}
+          </p>
         </div>
         <div>
           <p className="eyebrow text-paper/55">Call</p>
           <p className="mt-3 space-y-1 text-paper/85">
             {company.phones.map((p) => (
-              <a key={p} href={`tel:${p.replace(/\s/g, '')}`} className="block hover:text-paper">
-                {p}
+              <a key={p.number} href={telHref(p.number)} className="block hover:text-paper">
+                <span className="text-paper/55">{p.label}</span> {p.number}
               </a>
             ))}
           </p>
@@ -96,7 +100,7 @@ export function SiteFooter() {
 
       <div className="border-t border-paper/12">
         <div className="container-x flex flex-col gap-3 py-6 text-xs text-paper/55 md:flex-row md:items-center md:justify-between">
-          <p>© {new Date().getFullYear()} {company.legalName}. All rights reserved.</p>
+          <p>© 2026–2027 {company.brand}. All rights reserved.</p>
           {showSampleBadges && <p>Preview: coffees, lots and farm profiles marked “Sample” are placeholders.</p>}
           <div className="flex gap-5">
             <Link href="/privacy" className="hover:text-paper">

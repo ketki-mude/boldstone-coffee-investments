@@ -1,6 +1,8 @@
 import {
-  PAYMENT_LABEL,
   deliveryZones,
+  isAustralianPhone,
+  isAustralianPostcode,
+  isValidAbn,
   nextChargeDate,
   priceCart,
   products,
@@ -9,7 +11,6 @@ import {
   type InquiryConfirmation,
   type InquiryRequest,
   type OrderConfirmation,
-  type PaymentMethod,
 } from '@boldstone/shared';
 
 /**
@@ -34,25 +35,18 @@ function stamp(prefix: string) {
   return `${prefix}-${yymm}-${n}`;
 }
 
-export function nextStepFor(payment: PaymentMethod, phone: string): string {
-  switch (payment) {
-    case 'mtn-momo':
-    case 'airtel-money':
-      return `We’ll send a ${PAYMENT_LABEL[payment]} payment request to ${phone}. Approve it with your PIN and we’ll start roasting.`;
-    case 'card':
-      return 'Card payments are being connected. Our team will call you to complete payment.';
-    case 'cash-on-delivery':
-      return 'Pay in cash or mobile money when your coffee arrives. We’ll call before delivery.';
-  }
-}
+/** Preview only: no card is charged and nothing is stored. */
+export const PREVIEW_NEXT_STEP = 'This is a preview of the shop, so no card was charged and the order was not saved.';
 
 export function validateCheckout(body: CheckoutRequest) {
   if (!body?.lines?.length) throw new CheckoutError('Your bag is empty.');
   if (!body.customer?.fullName?.trim()) throw new CheckoutError('Please enter your name.');
   if (!/^\S+@\S+\.\S+$/.test(body.customer?.email ?? '')) throw new CheckoutError('Please enter a valid email address.');
-  if ((body.customer?.phone ?? '').replace(/\D/g, '').length < 9) throw new CheckoutError('Please enter a valid phone number.');
+  if (!isAustralianPhone(body.customer?.phone ?? '')) throw new CheckoutError('Please enter an Australian phone number, e.g. 0412 345 678.');
   if (!deliveryZones.some((z) => z.id === body.delivery?.zone)) throw new CheckoutError('Please choose a delivery option.');
-  if (body.delivery.zone !== 'pickup' && !body.delivery.district?.trim()) throw new CheckoutError('Please enter your district or town.');
+  if (!body.delivery.line1?.trim() || !body.delivery.suburb?.trim()) throw new CheckoutError('Please enter your street address and suburb.');
+  if (!isAustralianPostcode(body.delivery.postcode ?? '')) throw new CheckoutError('Please enter a 4-digit postcode.');
+  if (body.business?.abn && !isValidAbn(body.business.abn)) throw new CheckoutError('Please check your ABN: it should be 11 digits.');
 }
 
 export function demoCheckout(body: CheckoutRequest): OrderConfirmation {
@@ -75,7 +69,7 @@ export function demoCheckout(body: CheckoutRequest): OrderConfirmation {
     discount: totals.discount,
     total: totals.total,
     payment: body.payment,
-    nextStep: nextStepFor(body.payment, body.customer.phone),
+    nextStep: PREVIEW_NEXT_STEP,
     subscription: sub?.frequency
       ? { frequency: sub.frequency, nextChargeOn: toIsoDate(nextChargeDate(new Date(), sub.frequency)) }
       : undefined,

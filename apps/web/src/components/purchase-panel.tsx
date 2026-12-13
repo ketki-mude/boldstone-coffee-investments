@@ -15,7 +15,6 @@ import {
   type SubscriptionFrequency,
 } from '@boldstone/shared';
 import { useCart } from '@/lib/cart';
-import { BREW_GUIDES } from '@/lib/brew';
 import { cn, weight } from '@/lib/format';
 import { IconMinus, IconPlus, IconTruck } from './icons';
 
@@ -33,7 +32,7 @@ function Chevron() {
 }
 
 /**
- * Three decisions, each with a sensible default (smallest bag in stock, whole bean, one-off), then "Add to bag".
+ * Three decisions, each with a sensible default (smallest bag in stock, roasted beans, one-off), then "Add to bag".
  * Subscribing is a single switch; its options only appear once it is on.
  */
 export function PurchasePanel({
@@ -47,7 +46,6 @@ export function PurchasePanel({
 }) {
   const { add } = useCart();
   const firstInStock = product.variants.find((v) => v.stock > 0) ?? product.variants[0];
-  const recommendedGrind = BREW_GUIDES[product.bestFor[0]]?.grind;
 
   const [sku, setSku] = useState(firstInStock.sku);
   const [grind, setGrind] = useState<Grind>(initialGrind && product.grinds.includes(initialGrind) ? initialGrind : 'whole-bean');
@@ -129,22 +127,30 @@ export function PurchasePanel({
         </div>
       </fieldset>
 
-      {/* Grind */}
-      <label className="mt-5 block">
-        <span className="mb-2.5 block text-sm font-medium">Grind</span>
-        <span className="relative block">
-          <select value={grind} onChange={(e) => setGrind(e.target.value as Grind)} className={SELECT}>
-            {product.grinds.map((g) => (
-              <option key={g} value={g}>
+      {/* Beans or ground */}
+      <fieldset className="mt-5">
+        <legend className="mb-2.5 text-sm font-medium">Beans or ground</legend>
+        <div className="grid grid-cols-2 gap-2">
+          {product.grinds.map((g) => {
+            const active = g === grind;
+            return (
+              <button
+                key={g}
+                type="button"
+                onClick={() => setGrind(g)}
+                aria-pressed={active}
+                className={cn(
+                  'h-12 rounded-[3px] border px-3 text-[0.9375rem] font-medium transition-colors',
+                  active ? 'border-ink bg-white/70 ring-1 ring-ink' : 'border-line-2 hover:border-ink/50',
+                )}
+              >
                 {GRIND_LABEL[g]}
-                {g === recommendedGrind && g !== 'whole-bean' ? ' — recommended' : ''}
-              </option>
-            ))}
-          </select>
-          <Chevron />
-        </span>
-        <span className="mt-1.5 block text-[0.8125rem] text-ink-3">No grinder at home? Choose how you brew and we’ll grind it for you.</span>
-      </label>
+              </button>
+            );
+          })}
+        </div>
+        <p className="mt-1.5 text-[0.8125rem] text-ink-3">No grinder at home? Choose Ground Coffee.</p>
+      </fieldset>
 
       {/* Subscribe */}
       <div className={cn('mt-5 rounded-[3px] border transition-colors', subscribe ? 'border-leaf bg-leaf-3/40' : 'border-line-2')}>
@@ -232,7 +238,7 @@ export function PurchasePanel({
 
       <p className="mt-4 flex items-center gap-2 text-sm text-ink-2">
         <IconTruck size={17} className="shrink-0 text-leaf" />
-        Roasted every week · delivered in 1–4 days
+        Roasted every week in Melbourne · delivered across Australia
       </p>
 
       {/* Mobile sticky bar */}
@@ -246,7 +252,7 @@ export function PurchasePanel({
           <div className="min-w-0 flex-1">
             <p className="truncate font-display text-lg leading-tight">{product.name}</p>
             <p className="truncate text-xs text-ink-3">
-              {weight(variant.weightGrams)} · {GRIND_LABEL[grind].split(' (')[0]}
+              {weight(variant.weightGrams)} · {GRIND_LABEL[grind]}
               {subscribe && ` · ${FREQUENCY_LABEL[frequency].toLowerCase()}`}
             </p>
           </div>

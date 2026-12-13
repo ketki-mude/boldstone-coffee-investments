@@ -1,5 +1,6 @@
-import { Body, Controller, Headers, HttpCode, Param, Post } from '@nestjs/common';
-import { ApiTags } from '@nestjs/swagger';
+import { Controller, Headers, HttpCode, Param, Post, Req, type RawBodyRequest } from '@nestjs/common';
+import { ApiExcludeEndpoint, ApiTags } from '@nestjs/swagger';
+import type { FastifyRequest } from 'fastify';
 import { PaymentsService } from './payments.service.js';
 
 @ApiTags('Payments')
@@ -8,17 +9,17 @@ export class PaymentsController {
   constructor(private readonly payments: PaymentsService) {}
 
   /**
-   * Gateway callbacks land here. The provider verifies the signature before anything changes.
-   * (The manual provider rejects webhooks: staff confirm manual payments in the back office.)
+   * Gateway callbacks land here. The provider verifies the signature against the raw body
+   * before anything changes. (The manual provider rejects webhooks.)
    */
   @Post('webhooks/:provider')
   @HttpCode(200)
+  @ApiExcludeEndpoint()
   webhook(
     @Param('provider') provider: string,
-    @Body() payload: unknown,
-    @Headers('verif-hash') flutterwaveSignature?: string,
-    @Headers('x-signature') genericSignature?: string,
+    @Req() req: RawBodyRequest<FastifyRequest>,
+    @Headers('stripe-signature') signature?: string,
   ) {
-    return this.payments.handleWebhook(provider, payload, flutterwaveSignature ?? genericSignature);
+    return this.payments.handleWebhook(provider, req.rawBody, signature);
   }
 }

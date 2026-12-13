@@ -1,18 +1,19 @@
 import type { Metadata } from 'next';
+import Image from 'next/image';
 import { company } from '@boldstone/shared';
 import { Photo } from '@/components/photo';
-import { LinkButton, TextLink } from '@/components/ui';
+import { TextLink } from '@/components/ui';
 
 export const metadata: Metadata = {
-  title: 'Our story',
-  description: company.oneLiner,
+  title: 'Our Story',
+  description: 'Coffee farmers from Fort Portal, Uganda. Our coffee is grown on our partner farms and roasted in Melbourne.',
 };
 
 export default function AboutPage() {
   return (
     <>
       <section className="container-x pb-16 pt-10 lg:pb-24 lg:pt-16">
-        <p className="eyebrow text-ink-3">Our story</p>
+        <p className="eyebrow text-ink-3">Our Story</p>
         <h1 className="mt-4 max-w-5xl text-[2.8rem] leading-[0.98] sm:text-[4.2rem] lg:text-[5.2rem]">
           We started as coffee farmers. <span className="text-ink-3">We still are.</span>
         </h1>
@@ -76,20 +77,26 @@ export default function AboutPage() {
         <div className="container-x grid gap-12 lg:grid-cols-12">
           <div className="lg:col-span-4">
             <p className="eyebrow text-ink-3">The team</p>
-            <h2 className="mt-3 text-[2.2rem] leading-[1.05]">Hard work and relentless innovation, from Fort Portal.</h2>
+            <h2 className="mt-3 text-[2.2rem] leading-[1.05]">Hard work and relentless innovation, from Fort Portal to Melbourne.</h2>
           </div>
           <ul className="grid gap-px overflow-hidden rounded-[3px] border border-line bg-line sm:grid-cols-2 lg:col-span-8">
             {company.team.map((m) => (
               <li key={m.name} className="flex items-center gap-4 bg-paper p-5">
-                <span className="grid size-12 shrink-0 place-items-center rounded-full bg-paper-3 font-display text-lg text-ink-2">
-                  {m.name
-                    .split(' ')
-                    .map((w) => w[0])
-                    .join('')}
-                </span>
+                {m.photo ? (
+                  <Image src={m.photo} alt="" width={64} height={64} className="size-16 shrink-0 rounded-full object-cover" />
+                ) : (
+                  // Initials until the team photo arrives
+                  <span className="grid size-16 shrink-0 place-items-center rounded-full bg-paper-3 font-display text-xl text-ink-2">
+                    {m.name
+                      .split(' ')
+                      .slice(0, 2)
+                      .map((w) => w[0])
+                      .join('')}
+                  </span>
+                )}
                 <span>
                   <span className="block font-medium">{m.name}</span>
-                  <span className="text-sm text-ink-3">{m.role}</span>
+                  {m.role && <span className="text-sm text-ink-3">{m.role}</span>}
                 </span>
               </li>
             ))}
@@ -97,42 +104,6 @@ export default function AboutPage() {
         </div>
       </section>
 
-      <section id="news" className="scroll-mt-24 border-t border-line bg-paper-2/50 py-20">
-        <div className="container-x grid gap-10 lg:grid-cols-12">
-          <div className="lg:col-span-4">
-            <p className="eyebrow text-ink-3">News · 17 June 2026</p>
-          </div>
-          <div className="lg:col-span-8">
-            <h2 className="text-[2rem] leading-[1.1] sm:text-[2.6rem]">Boldstone to raise US$140,000 pre-seed investment</h2>
-            <p className="mt-5 max-w-2xl text-lg leading-relaxed text-ink-2">
-              Boldstone has announced a UGX 500 million (US$140,000) equity and debt financing plan to build coffee processing
-              infrastructure in Uganda and empower smallholder farmers.
-            </p>
-            <div className="mt-8 flex flex-wrap gap-3">
-              <LinkButton href="/contact" arrow>
-                Talk to us about investing
-              </LinkButton>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <section className="py-20">
-        <div className="container-x">
-          <div className="flex flex-col gap-6 rounded-[3px] border border-dashed border-line-2 p-6 sm:p-10 md:flex-row md:items-center md:justify-between">
-            <div className="max-w-2xl">
-              <p className="eyebrow text-ink-3">Coming next · Boldstone Data</p>
-              <p className="mt-3 font-display text-[1.9rem] leading-tight">
-                Independent verification, reporting and dashboards for coffee, cocoa and other commodities.
-              </p>
-              <p className="mt-3 text-ink-2">Built on the same farm and lot data that powers every bag we sell.</p>
-            </div>
-            <LinkButton href="/contact?topic=data" variant="secondary" arrow>
-              Register interest
-            </LinkButton>
-          </div>
-        </div>
-      </section>
     </>
   );
 }

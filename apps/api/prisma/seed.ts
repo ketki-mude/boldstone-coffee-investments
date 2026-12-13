@@ -46,10 +46,11 @@ async function main() {
       region: { connect: { id: f.regionId } },
       lat: f.lat,
       lon: f.lon,
-      acres: f.acres,
-      altitudeMin: f.altitudeM[0],
-      altitudeMax: f.altitudeM[1],
-      producers: f.producers,
+      acres: f.acres ?? null,
+      altitudeMin: f.altitudeM?.[0] ?? null,
+      altitudeMax: f.altitudeM?.[1] ?? null,
+      producers: f.producers ?? null,
+      grownBy: f.grownBy ?? null,
       species: f.species,
       shadeTrees: f.shadeTrees,
       practices: f.practices,
@@ -105,7 +106,11 @@ async function main() {
       isSample: l.isSample,
       sortOrder: i,
     } satisfies Omit<Prisma.GreenLotCreateInput, 'code'>;
-    await prisma.greenLot.upsert({ where: { code: l.code }, create: { code: l.code, ...data }, update: data });
+    await prisma.greenLot.upsert({
+      where: { code: l.code },
+      create: { code: l.code, ...data },
+      update: { ...data, ...(l.farmId ? {} : { farm: { disconnect: true } }) },
+    });
   }
 
   // Products, variants and opening stock (ledger)
@@ -124,8 +129,8 @@ async function main() {
       ...(p.farmId ? { farm: { connect: { id: p.farmId } } } : {}),
       ...(p.lotCode ? { lot: { connect: { code: p.lotCode } } } : {}),
       varieties: p.varieties,
-      altitudeMin: p.altitudeM[0],
-      altitudeMax: p.altitudeM[1],
+      altitudeMin: p.altitudeM?.[0] ?? null,
+      altitudeMax: p.altitudeM?.[1] ?? null,
       tastingNotes: p.tastingNotes,
       profile: p.profile as unknown as Prisma.InputJsonValue,
       bestFor: p.bestFor.map((b) => toDb<BrewMethod>(b)),
@@ -137,7 +142,11 @@ async function main() {
       isSample: p.isSample,
       sortOrder: i,
     } satisfies Omit<Prisma.ProductCreateInput, 'id'>;
-    await prisma.product.upsert({ where: { id: p.id }, create: { id: p.id, ...data }, update: data });
+    await prisma.product.upsert({
+      where: { id: p.id },
+      create: { id: p.id, ...data },
+      update: { ...data, ...(p.farmId ? {} : { farm: { disconnect: true } }) },
+    });
 
     for (const v of p.variants) {
       const variant = await prisma.productVariant.upsert({
@@ -201,6 +210,28 @@ async function main() {
         sortOrder: i,
       })),
     });
+  }
+
+  // Sample data that is no longer in the fixtures (e.g. the Uganda-era sample farms).
+  // Only sample trace records and farms that nothing points to any more are removed.
+  const staleTraces = await prisma.traceRecord.findMany({
+    where: { isSample: true, code: { notIn: traceRecords.map((t) => t.code) } },
+    select: { code: true },
+  });
+  for (const { code } of staleTraces) {
+    await prisma.traceEvent.deleteMany({ where: { traceCode: code } });
+    await prisma.traceRecord.delete({ where: { code } });
+  }
+  const { count: removedFarms } = await prisma.farm.deleteMany({
+    where: {
+      id: { notIn: farms.map((f) => f.id) },
+      products: { none: {} },
+      lots: { none: {} },
+      traceRecords: { none: {} },
+    },
+  });
+  if (staleTraces.length || removedFarms) {
+    console.log(`Removed ${staleTraces.length} old sample trace records and ${removedFarms} old farms.`);
   }
 
   await prisma.auditLog.create({

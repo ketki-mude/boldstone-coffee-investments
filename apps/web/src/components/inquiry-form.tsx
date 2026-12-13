@@ -122,7 +122,7 @@ export function InquiryForm({
         <input className={INPUT} placeholder="Company *" value={f.company} onChange={set('company')} autoComplete="organization" aria-label="Company" />
         <input className={INPUT} placeholder="Your name *" value={f.contactName} onChange={set('contactName')} autoComplete="name" aria-label="Your name" />
         <input className={INPUT} placeholder="Email *" type="email" value={f.email} onChange={set('email')} autoComplete="email" aria-label="Email" />
-        <input className={INPUT} placeholder="Phone / WhatsApp" type="tel" value={f.phone} onChange={set('phone')} autoComplete="tel" aria-label="Phone" />
+        <input className={INPUT} placeholder="Phone" type="tel" value={f.phone} onChange={set('phone')} autoComplete="tel" aria-label="Phone" />
         <input className={INPUT} placeholder="Country *" value={f.country} onChange={set('country')} autoComplete="country-name" aria-label="Country" />
         <select className={INPUT} value={f.roasterType} onChange={set('roasterType')} aria-label="Business type">
           <option value="specialty-roaster">Specialty roaster</option>

@@ -11,6 +11,7 @@ import {
 import { useCart } from '@/lib/cart';
 import { cn, weight } from '@/lib/format';
 import { IconArrowRight, IconClose, IconMinus, IconPlus, IconTruck } from './icons';
+import { CardMarks } from './card-marks';
 import { ProductBag } from './product-bag';
 import { buttonClass } from './ui';
 
@@ -85,7 +86,7 @@ export function CartDrawer() {
           {lines.length === 0 ? (
             <div className="flex h-full flex-col items-center justify-center px-8 text-center">
               <p className="font-display text-2xl">Your bag is empty</p>
-              <p className="mt-2 max-w-xs text-ink-2">Our coffees are roasted in small batches in Fort Portal and delivered across Uganda.</p>
+              <p className="mt-2 max-w-xs text-ink-2">Grown in Uganda, roasted in small batches in Melbourne and delivered across Australia.</p>
               <Link href="/shop" onClick={close} className={buttonClass('primary', 'md', 'mt-6')}>
                 Browse coffee
               </Link>
@@ -188,7 +189,9 @@ export function CartDrawer() {
             <Link href="/checkout" onClick={close} className={buttonClass('primary', 'lg', 'mt-4 w-full')}>
               Checkout · {formatMoney({ ...t.subtotal, amount: t.subtotal.amount - t.discount.amount })}
             </Link>
-            <p className="mt-3 text-center text-xs text-ink-3">No account needed · Pay with MTN MoMo, Airtel Money or on delivery</p>
+            <p className="mt-3 flex items-center justify-center gap-2 text-xs text-ink-3">
+              No account needed · <CardMarks label={false} /> Apple Pay · Google Pay
+            </p>
           </div>
         )}
       </div>

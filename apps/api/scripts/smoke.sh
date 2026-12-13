@@ -42,7 +42,7 @@ req GET "/lots?status=bogus";            check "GET /lots?status=bogus (→ 400)
 req GET /lots/BSL-26-KYE-01;             check "GET /lots/:code" 200 "$STATUS" "$(jq -c '{code,cupScore,status,price}' <<<"$BODY")"
 req GET /regions;                        check "GET /regions" 200 "$STATUS" "$(jq -r 'length' <<<"$BODY") regions"
 req GET /farms;                          check "GET /farms" 200 "$STATUS" "$(jq -r 'length' <<<"$BODY") farms"
-req GET /farms/kyenjojo-estate;          check "GET /farms/:id" 200 "$STATUS" "$(jq -r '.name' <<<"$BODY")"
+req GET /farms/legacy-coffee-estate;     check "GET /farms/:id" 200 "$STATUS" "$(jq -r '.name' <<<"$BODY")"
 req GET /trace/BSK-2611-0142;            check "GET /trace/:code" 200 "$STATUS" "$(jq -c '{code,roastBatch,events:(.events|length)}' <<<"$BODY")"
 req GET /trace/NOPE-0000;                check "GET /trace/:code (unknown → 404)" 404 "$STATUS"
 
@@ -51,12 +51,12 @@ BEFORE_TOR=$(stock_of BS-TOR-250)
 
 CHECKOUT='{
   "lines": [
-    {"key":"a","productSlug":"kyenjojo-estate","sku":"BS-KYE-500","grind":"espresso","quantity":2,"purchase":"subscription","frequency":"monthly"},
+    {"key":"a","productSlug":"legacy-coffee-estate","sku":"BS-KYE-500","grind":"ground","quantity":2,"purchase":"subscription","frequency":"monthly"},
     {"key":"b","productSlug":"tooro-house-blend","sku":"BS-TOR-250","grind":"whole-bean","quantity":1,"purchase":"one-time"}
   ],
-  "customer": {"fullName":"Smoke Test","email":"smoke@example.com","phone":"+256 772 000 000"},
-  "delivery": {"zone":"kampala","district":"Kampala","area":"Kololo, Acacia Avenue"},
-  "payment": "mtn-momo"
+  "customer": {"fullName":"Smoke Test","email":"smoke@example.com","phone":"0412 345 678"},
+  "delivery": {"zone":"australia","line1":"12 Smith Street","suburb":"Fitzroy","state":"VIC","postcode":"3065"},
+  "payment": "card"
 }'
 req POST /checkout "$CHECKOUT";          check "POST /checkout" 201 "$STATUS" "$(jq -c '{orderNumber,status,total,subscription}' <<<"$BODY")"
 ORDER_NUMBER=$(jq -r '.orderNumber' <<<"$BODY")
@@ -67,12 +67,12 @@ AFTER_TOR=$(stock_of BS-TOR-250)
 check "ledger: BS-KYE-500 reserved 2" "$((BEFORE_KYE - 2))" "$AFTER_KYE" "($BEFORE_KYE → $AFTER_KYE)"
 check "ledger: BS-TOR-250 reserved 1" "$((BEFORE_TOR - 1))" "$AFTER_TOR" "($BEFORE_TOR → $AFTER_TOR)"
 
-TOO_MANY='{"lines":[{"key":"x","productSlug":"fort-portal-dark","sku":"BS-FPD-1000","grind":"french-press","quantity":20,"purchase":"one-time"}],
-  "customer":{"fullName":"Smoke Test","email":"smoke@example.com","phone":"+256772000000"},
-  "delivery":{"zone":"pickup","district":"Kabarole","area":"Nyabukara"},"payment":"cash-on-delivery"}'
+TOO_MANY='{"lines":[{"key":"x","productSlug":"fort-portal-dark","sku":"BS-FPD-1000","grind":"whole-bean","quantity":20,"purchase":"one-time"}],
+  "customer":{"fullName":"Smoke Test","email":"smoke@example.com","phone":"+61412345678"},
+  "delivery":{"zone":"australia","line1":"1 Collins Street","suburb":"Melbourne","state":"VIC","postcode":"3000"},"payment":"card"}'
 req POST /checkout "$TOO_MANY";          check "POST /checkout (too many → 409)" 409 "$STATUS" "$(jq -c '.message' <<<"$BODY")"
 
-BAD='{"lines":[],"customer":{"fullName":"x","email":"not-an-email","phone":"12"},"delivery":{"zone":"mars","district":"","area":""},"payment":"bitcoin"}'
+BAD='{"lines":[],"customer":{"fullName":"x","email":"not-an-email","phone":"12"},"delivery":{"zone":"mars","line1":"","suburb":"","state":"XX","postcode":"30"},"payment":"bitcoin"}'
 req POST /checkout "$BAD";               check "POST /checkout (invalid → 400)" 400 "$STATUS" "$(jq -c '.message | length' <<<"$BODY") problems"
 
 INQ='{"type":"sample","lotCodes":["BSL-26-KYE-01","bsl-26-rwz-03"],"company":"Hill & Harbour Roasters","contactName":"Sam Okello",

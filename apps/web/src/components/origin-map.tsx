@@ -18,21 +18,24 @@ const PLACES: Place[] = [
   { id: 'rwenzori-peak', label: 'Rwenzori · 5,109 m', lat: 0.386, lon: 29.872, kind: 'peak', anchor: 'middle', dy: 26 },
   { id: 'rwenzori-growers', label: 'Rwenzori growers', lat: 0.6, lon: 30.12, kind: 'growers', anchor: 'end', dx: -12, dy: -8 },
   { id: 'fort-portal', label: 'Fort Portal', lat: 0.671, lon: 30.275, kind: 'town', dx: 12, dy: -8 },
-  { id: 'kyenjojo-estate', label: 'Kyenjojo Estate', lat: 0.618, lon: 30.64, kind: 'estate', dx: 14, dy: 4 },
+  { id: 'legacy-coffee-estate', label: 'Legacy Coffee Estate', lat: 0.618, lon: 30.64, kind: 'estate', dx: 14, dy: 4 },
   { id: 'kyegegwa', label: 'Kyegegwa', lat: 0.502, lon: 31.041, kind: 'growers', dx: 12, dy: 4 },
   { id: 'kamwenge-growers', label: 'Kamwenge growers', lat: 0.2, lon: 30.48, kind: 'growers', dx: 12, dy: 4 },
 ];
 
 /** Farm / region ids → the place to highlight. */
 const HIGHLIGHT: Record<string, string> = {
-  kyenjojo: 'kyenjojo-estate',
-  'kyenjojo-estate': 'kyenjojo-estate',
+  kyenjojo: 'legacy-coffee-estate',
+  'legacy-coffee-estate': 'legacy-coffee-estate',
+  'butiiti-cooperative': 'network',
+  'kyarusoozi-cooperative': 'network',
+  'butunduzi-cooperative': 'network',
+  'kyegegwa-farmers-group': 'kyegegwa',
+  'kasenda-coffee-estate': 'fort-portal',
+  'mugamba-coffee-farm': 'fort-portal',
   rwenzori: 'rwenzori-growers',
-  'rwenzori-growers': 'rwenzori-growers',
   kabarole: 'fort-portal',
-  'tooro-smallholders': 'network',
   kamwenge: 'kamwenge-growers',
-  'kamwenge-growers': 'kamwenge-growers',
   kyegegwa: 'kyegegwa',
 };
 

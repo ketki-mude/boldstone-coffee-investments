@@ -17,6 +17,9 @@ const BUSINESS_TYPES: { id: WholesaleBusinessType; label: string }[] = [
   { id: 'other', label: 'Something else' },
 ];
 
+/** Australia first: that's where we roast and deliver. The others are for businesses asking ahead. */
+const COUNTRIES = ['Australia', 'New Zealand', 'United States', 'United Kingdom', 'Canada', 'Singapore', 'Uganda', 'Other'];
+
 /** Monthly volume bands — the lower bound is what we store. */
 const VOLUMES = [
   { kg: 5, label: '5–10 kg a month' },
@@ -25,7 +28,7 @@ const VOLUMES = [
   { kg: 50, label: 'More than 50 kg a month' },
 ];
 
-type Fields = 'company' | 'businessType' | 'contactName' | 'phone' | 'email' | 'location' | 'monthlyKg' | 'message';
+type Fields = 'company' | 'businessType' | 'contactName' | 'phone' | 'email' | 'country' | 'location' | 'monthlyKg' | 'message';
 
 function Field({ label, hint, error, children, className }: { label: string; hint?: string; error?: string; children: React.ReactNode; className?: string }) {
   return (
@@ -47,6 +50,7 @@ export function WholesaleForm() {
     contactName: '',
     phone: '',
     email: '',
+    country: 'Australia',
     location: '',
     monthlyKg: '5',
     message: '',
@@ -100,7 +104,7 @@ export function WholesaleForm() {
       contactName: f.contactName.trim(),
       email: f.email.trim(),
       phone: f.phone.trim(),
-      country: 'Uganda',
+      country: f.country,
       businessType: f.businessType as WholesaleBusinessType,
       monthlyKg: Number(f.monthlyKg),
       location: f.location.trim(),
@@ -151,15 +155,29 @@ export function WholesaleForm() {
           type="tel"
           inputMode="tel"
           autoComplete="tel"
-          placeholder="07xx xxx xxx"
+          placeholder="04xx xxx xxx"
           data-error={!!errors.phone}
         />
       </Field>
       <Field label="Email" error={errors.email}>
         <input className={INPUT} value={f.email} onChange={set('email')} type="email" inputMode="email" autoComplete="email" data-error={!!errors.email} />
       </Field>
-      <Field label="Town or district" error={errors.location}>
-        <input className={INPUT} value={f.location} onChange={set('location')} autoComplete="address-level2" placeholder="e.g. Fort Portal" data-error={!!errors.location} />
+      <Field label="Country">
+        <span className="relative block">
+          <select className={cn(INPUT, 'appearance-none pr-10')} value={f.country} onChange={set('country')} autoComplete="country-name">
+            {COUNTRIES.map((c) => (
+              <option key={c} value={c}>
+                {c}
+              </option>
+            ))}
+          </select>
+          <svg viewBox="0 0 16 16" className="pointer-events-none absolute right-3.5 top-1/2 size-4 -translate-y-1/2 text-ink-3" aria-hidden="true">
+            <path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+        </span>
+      </Field>
+      <Field label="City or suburb" error={errors.location}>
+        <input className={INPUT} value={f.location} onChange={set('location')} autoComplete="address-level2" placeholder="e.g. Melbourne" data-error={!!errors.location} />
       </Field>
       <fieldset className="sm:col-span-2">
         <legend className="mb-2 text-sm font-medium">How much coffee do you use?</legend>

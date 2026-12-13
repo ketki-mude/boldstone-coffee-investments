@@ -1,6 +1,7 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { formatMoney } from '@boldstone/shared';
 import type {
+  IGNORED_EVENT,
   PaymentIntentResult,
   PaymentOrderContext,
   PaymentProvider,
@@ -9,9 +10,9 @@ import type {
 } from './payment-provider.js';
 
 /**
- * Launch-time provider while the company registration (and so the gateway account) is pending.
- * Nothing is charged automatically: every payment starts PENDING and the team confirms it in the
- * back office once the money arrives (mobile money, card link or cash on delivery).
+ * Fallback provider for local development without Stripe keys (PAYMENT_PROVIDER=manual).
+ * Nothing is charged: every payment starts PENDING and is confirmed with
+ * `npm run payments:confirm -- <reference>`.
  */
 @Injectable()
 export class ManualPaymentProvider implements PaymentProvider {
@@ -27,7 +28,7 @@ export class ManualPaymentProvider implements PaymentProvider {
     };
   }
 
-  async handleWebhook(): Promise<WebhookResult> {
+  async handleWebhook(): Promise<WebhookResult | typeof IGNORED_EVENT> {
     throw new BadRequestException('Manual payments are confirmed by staff in the back office, not by webhook.');
   }
 
@@ -42,17 +43,7 @@ export class ManualPaymentProvider implements PaymentProvider {
   }
 
   private instructionsFor(order: PaymentOrderContext, renewal = false): string {
-    const amount = formatMoney(order.amount);
     const what = renewal ? `your next coffee delivery (${order.orderNumber})` : `order ${order.orderNumber}`;
-    switch (order.method) {
-      case 'mtn-momo':
-        return `We'll send an MTN Mobile Money payment request for ${amount} to ${order.customer.phone} for ${what}. Approve it with your PIN and we'll start roasting.`;
-      case 'airtel-money':
-        return `We'll send an Airtel Money payment request for ${amount} to ${order.customer.phone} for ${what}. Approve it with your PIN and we'll start roasting.`;
-      case 'card':
-        return `Card payments are being connected. We'll email a secure payment link for ${amount} to ${order.customer.email} for ${what}.`;
-      case 'cash-on-delivery':
-        return `Pay ${amount} in cash or mobile money when ${what} arrives. We'll call ${order.customer.phone} before delivery.`;
-    }
+    return `We'll email a secure card payment link for ${formatMoney(order.amount)} to ${order.customer.email} for ${what}.`;
   }
 }

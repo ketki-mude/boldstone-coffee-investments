@@ -40,7 +40,7 @@ export function toSharedProduct(p: ProductWithVariants, stockByVariantId: Map<st
     ...(p.farmId ? { farmId: p.farmId } : {}),
     ...(p.lotCode ? { lotCode: p.lotCode } : {}),
     varieties: p.varieties,
-    altitudeM: [p.altitudeMin, p.altitudeMax],
+    ...(p.altitudeMin != null && p.altitudeMax != null ? { altitudeM: [p.altitudeMin, p.altitudeMax] as [number, number] } : {}),
     tastingNotes: p.tastingNotes,
     profile: p.profile as unknown as TasteProfile,
     bestFor: fromDbList<BrewMethod>(p.bestFor),

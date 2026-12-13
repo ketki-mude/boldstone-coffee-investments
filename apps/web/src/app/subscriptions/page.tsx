@@ -4,11 +4,12 @@ import { formatMoney, percentOf } from '@boldstone/shared';
 import { BillingCalendar } from '@/components/billing-calendar';
 import { ProductBag } from '@/components/product-bag';
 import { getProducts } from '@/lib/data';
+import { tasteLine } from '@/lib/format';
 
 export const metadata: Metadata = {
   title: 'Coffee subscriptions',
   description:
-    'Freshly roasted Ugandan coffee delivered every month. Charged 2 days before month end, 10% off every bag, skip or pause any time.',
+    'Ugandan coffee, roasted in Melbourne and delivered across Australia every month. 10% off every bag, skip or pause any time.',
 };
 
 const FAQ = [
@@ -17,12 +18,12 @@ const FAQ = [
     a: 'Your first bag is paid at checkout and ships right away. After that we charge 2 days before the end of each month, and your coffee is roasted and sent at the start of the next month. Every-2-weeks plans are charged every 14 days.',
   },
   {
-    q: 'How does mobile money work for subscriptions?',
-    a: 'On the charge date we send an MTN MoMo or Airtel Money request to your phone. Approve it with your PIN and your coffee goes to the roaster. Cards (once connected) are charged automatically.',
+    q: 'How do I pay for a subscription?',
+    a: 'You pay for the first bag at checkout with Visa, Mastercard, Amex, Apple Pay or Google Pay, and we keep that card safely with our payment provider, Stripe. Each charge date it is charged automatically. We never see or store your card number.',
   },
   {
     q: 'What if I’m away, or still have coffee?',
-    a: 'You’ll get a reminder 3 days before every charge, by SMS or WhatsApp and email. Reply to skip the month, change your coffee or grind, or pause — no calls needed.',
+    a: 'You’ll get a reminder 3 days before every charge, by email. Reply to skip the month, change your coffee or grind, or pause — no calls needed.',
   },
   {
     q: 'What if a payment doesn’t go through?',
@@ -52,7 +53,7 @@ export default async function SubscriptionsPage() {
             </h1>
             <p className="mt-6 max-w-lg text-lg leading-relaxed text-paper/75">
               Pick a coffee, a grind and a bag size. We charge 2 days before the month ends, roast that week and deliver at the start
-              of the next month — anywhere in Uganda.
+              of the next month – anywhere in Australia.
             </p>
             <a href="#choose" className="mt-8 inline-flex h-[3.25rem] items-center rounded-[3px] bg-paper px-6 font-medium text-ink hover:bg-white">
               Choose your coffee
@@ -80,7 +81,7 @@ export default async function SubscriptionsPage() {
                     <ProductBag product={p} className="w-28 translate-y-2 transition-transform group-hover:-translate-y-0" idSuffix="-sub" />
                   </div>
                   <p className="mt-4 font-display text-xl">{p.name}</p>
-                  <p className="mt-1 text-sm text-ink-2">{p.tastingNotes.join(', ')}</p>
+                  <p className="mt-1 text-sm text-ink-2">{tasteLine(p)}</p>
                   <p className="mt-4 flex items-baseline gap-2 border-t border-line pt-3">
                     <span className="tabular font-medium">{formatMoney(sub)}</span>
                     <span className="tabular text-sm text-ink-3 line-through">{formatMoney(v.price)}</span>

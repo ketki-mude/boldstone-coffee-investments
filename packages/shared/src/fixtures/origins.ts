@@ -57,82 +57,55 @@ export const regions: Region[] = [
   },
 ];
 
+/**
+ * The farms and co-operatives Boldstone buys from (named in the manager's review, Dec 2026).
+ * Legacy Coffee Estate has a full profile. The others are listed by name until the team sends
+ * their details; their regions are a best guess from the place names and must be confirmed.
+ * Coordinates are the region's approximate centre.
+ */
 export const farms: Farm[] = [
   {
-    id: 'kyenjojo-estate',
-    name: 'Boldstone Kyenjojo Estate',
+    id: 'legacy-coffee-estate',
+    name: 'Legacy Coffee Estate',
     type: 'estate',
     regionId: 'kyenjojo',
-    lat: 0.618,
-    lon: 30.64,
-    acres: 50,
-    altitudeM: [1280, 1360],
+    lat: 0.633,
+    lon: 30.621,
+    acres: 32,
+    // Altitude was given as "1360–1420 ft" — probably metres. Hidden until confirmed.
     producers: 1,
+    grownBy: 'Muhereza Patrick & Family',
     species: ['robusta'],
-    shadeTrees: ['Albizia coriaria', 'Cordia africana', 'Musizi (Maesopsis eminii)'],
-    practices: [
-      'Regenerative agroforestry',
-      'Interleaved shade-tree planting (MAAIF guidelines)',
-      'Hand-picked ripe cherry only',
-      'Every plot mapped with GPS',
-    ],
-    summary: 'A professionally managed single-origin Robusta estate, planted under native shade trees.',
+    shadeTrees: [],
+    practices: ['Family farm', 'Hand-picked red cherries', 'Natural process: dried in the cherry'],
+    summary: 'A 32-acre Robusta farm in Butiiti, Kyenjojo, run by Muhereza Patrick and his family.',
     story:
-      'Boldstone leased institutional land in Kyenjojo so that people with a passion for coffee could farm without buying land. The estate is planted in an interleaved agroforestry design: native shade trees regulate the microclimate, hold moisture in the soil and keep heat-related pests down. Every acre is mapped, so every bag can be traced back to the rows it came from.',
+      'Muhereza Patrick and his family grow Robusta on 32 acres in Butiiti, Kyenjojo. The cherries are hand-picked when they are red and dried whole in the cherry (the natural process), then shipped to Melbourne for roasting.',
     isSample: false,
   },
-  {
-    id: 'tooro-smallholders',
-    name: 'Tooro Smallholder Network',
-    type: 'smallholder-network',
-    regionId: 'kabarole',
-    lat: 0.7,
-    lon: 30.35,
-    acres: 410,
-    altitudeM: [1400, 1700],
-    producers: 300,
-    species: ['robusta', 'arabica'],
-    shadeTrees: ['Banana', 'Albizia', 'Jackfruit'],
-    practices: ['Agronomy support from Boldstone', 'Live market prices by SMS', 'Quality premiums for ripe cherry'],
-    summary: '300+ partner farmers across Kabarole, Kyenjojo, Kyegegwa and Kamwenge.',
-    story:
-      'Most partner farmers work two to five acres and belong to local co-operatives. Boldstone buys their cherry at transparent prices, shares agronomy advice and market prices by phone, and sets up processing close to the farms so more of the value stays at source.',
-    isSample: true,
-  },
-  {
-    id: 'rwenzori-growers',
-    name: 'Rwenzori Foothill Growers',
-    type: 'cooperative',
-    regionId: 'rwenzori',
-    lat: 0.6,
-    lon: 30.12,
-    acres: 120,
-    altitudeM: [1700, 2200],
-    producers: 64,
-    species: ['arabica'],
-    shadeTrees: ['Grevillea', 'Banana', 'Natural forest edge'],
-    practices: ['Raised-bed sun drying', 'Selective hand-picking', 'Lot separation by hillside'],
-    summary: 'High-altitude Arabica from the slopes of the Rwenzori mountains.',
-    story:
-      'Above Fort Portal the land climbs toward the Rwenzori glaciers. Here, families grow SL14, SL28 and Nyasaland Arabica on steep terraces and dry their cherries whole on raised beds — the traditional Ugandan natural process known as Drugar.',
-    isSample: true,
-  },
-  {
-    id: 'kamwenge-growers',
-    name: 'Kamwenge Shade Growers',
-    type: 'smallholder-network',
-    regionId: 'kamwenge',
-    lat: 0.2,
-    lon: 30.48,
-    acres: 160,
-    altitudeM: [1200, 1400],
-    producers: 85,
-    species: ['robusta'],
-    shadeTrees: ['Ficus natalensis (Mutuba)', 'Banana'],
-    practices: ['Honey and natural trials', 'Mutuba shade trees', 'Community drying yards'],
-    summary: 'Robusta grown under Mutuba trees between Kibale forest and the lakes.',
-    story:
-      'In Kamwenge, coffee grows under Mutuba — the tree whose bark has been made into cloth in this region for centuries. Growers here have started small honey-process trials with Boldstone to raise quality and price.',
-    isSample: true,
-  },
+  partner('butiiti-cooperative', 'Butiiti Coffee Farmers Co-operative', 'cooperative', 'kyenjojo', ['robusta']),
+  partner('kyarusoozi-cooperative', 'Kyarusoozi Coffee Farmers Co-operative', 'cooperative', 'kyenjojo', ['robusta']),
+  partner('butunduzi-cooperative', 'Butunduzi Coffee Farmers Co-operative', 'cooperative', 'kyenjojo', ['robusta']),
+  partner('kyegegwa-farmers-group', 'Kyegegwa Coffee Farmers Group', 'smallholder-network', 'kyegegwa', ['robusta']),
+  partner('mugamba-coffee-farm', 'Mugamba Coffee Farm', 'estate', 'kabarole', []),
+  partner('kasenda-coffee-estate', 'Kasenda Coffee Estate', 'estate', 'kabarole', []),
 ];
+
+/** A partner listed by name only, until the team sends its details. */
+function partner(id: string, name: string, type: Farm['type'], regionId: string, species: Farm['species']): Farm {
+  const region = regions.find((r) => r.id === regionId)!;
+  return {
+    id,
+    name,
+    type,
+    regionId,
+    lat: region.lat,
+    lon: region.lon,
+    species,
+    shadeTrees: [],
+    practices: [],
+    summary: 'Full profile coming soon.',
+    story: '',
+    isSample: true,
+  };
+}

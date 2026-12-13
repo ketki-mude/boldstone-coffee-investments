@@ -2,12 +2,12 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { company } from '@boldstone/shared';
 import { IconArrowRight, IconCheck } from '@/components/icons';
-import { cn } from '@/lib/format';
+import { cn, telHref } from '@/lib/format';
 
 export const metadata: Metadata = {
   title: 'Coffee for business',
   description:
-    'Wholesale roasted coffee for cafés, hotels and offices in Uganda, and green coffee lots for roasters and importers — from Boldstone in Fort Portal.',
+    'Wholesale coffee for cafés, hotels and offices across Australia, and green coffee lots for roasters and importers, from Boldstone Coffee.',
 };
 
 const DOORS = [
@@ -15,7 +15,7 @@ const DOORS = [
     href: '/wholesale',
     who: 'Cafés, hotels & offices',
     title: 'Roasted coffee, wholesale',
-    points: ['Wholesale prices from 5 kg a month', 'Roasted every week, delivered across Uganda', 'Pay by invoice'],
+    points: ['Wholesale prices from 5 kg a month', 'Roasted every week in Melbourne, delivered across Australia', 'Pay by invoice'],
     cta: 'Apply for wholesale',
     dark: false,
   },
@@ -33,7 +33,7 @@ export default function BusinessPage() {
   const phone = company.phones[0];
   return (
     <section className="container-x pb-16 pt-10 lg:pb-24 lg:pt-16">
-      <p className="eyebrow text-ink-3">For business</p>
+      <p className="eyebrow text-ink-3">For Business</p>
       <h1 className="mt-3 max-w-3xl text-[2.6rem] leading-[1] sm:text-[3.6rem]">Buying coffee for a business?</h1>
       <p className="mt-4 max-w-xl text-lg text-ink-2">There are two ways to buy from us in bulk. Pick the one that fits.</p>
 
@@ -73,13 +73,13 @@ export default function BusinessPage() {
 
       <p className="mt-10 text-ink-2">
         Not sure which one you need? Call{' '}
-        <a href={`tel:${phone.replace(/\s/g, '')}`} className="font-medium text-ink underline underline-offset-2">
-          {phone}
+        <a href={telHref(phone.number)} className="font-medium text-ink underline underline-offset-2">
+          {phone.number}
         </a>{' '}
         or{' '}
-        <a href={company.whatsapp} className="font-medium text-ink underline underline-offset-2">
-          message us on WhatsApp
-        </a>
+        <Link href="/contact" className="font-medium text-ink underline underline-offset-2">
+          send us a message
+        </Link>
         .
       </p>
     </section>

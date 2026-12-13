@@ -22,6 +22,7 @@ datasource db {
 enum Currency {
   UGX
   USD
+  AUD
 }
 
 enum Species {
@@ -48,6 +49,7 @@ enum Grind {
   moka_pot     @map("moka-pot")
   filter
   french_press @map("french-press")
+  ground
 }
 
 enum BrewMethod {
@@ -107,6 +109,7 @@ enum DeliveryZoneId {
   kampala
   upcountry
   pickup
+  australia
 }
 
 enum PaymentMethod {
@@ -238,10 +241,12 @@ model Farm {
   region      Region    @relation(fields: [regionId], references: [id])
   lat         Float
   lon         Float
-  acres       Float
-  altitudeMin Int
-  altitudeMax Int
-  producers   Int
+  acres       Float?
+  altitudeMin Int?
+  altitudeMax Int?
+  producers   Int?
+  /// The family or group who farm it, e.g. "Muhereza Patrick & Family"
+  grownBy     String?
   species     Species[]
   shadeTrees  String[]
   practices   String[]
@@ -356,8 +361,8 @@ model Product {
   lotCode                 String?
   lot                     GreenLot?    @relation(fields: [lotCode], references: [code])
   varieties               String[]
-  altitudeMin             Int
-  altitudeMax             Int
+  altitudeMin             Int?
+  altitudeMax             Int?
   tastingNotes            String[]
   /// TasteProfile { acidity, body, sweetness, intensity } 1–5
   profile                 Json
@@ -386,7 +391,7 @@ model ProductVariant {
   product     Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
   weightGrams Int
   priceAmount Int
-  currency    Currency @default(UGX)
+  currency    Currency @default(AUD)
   isActive    Boolean  @default(true)
 
   movements     InventoryMovement[]
@@ -424,6 +429,8 @@ model Customer {
   email    String @unique
   fullName String
   phone    String
+  /// Stripe customer (cus_…), created at the first card payment
+  stripeCustomerId String? @unique
 
   orders        Order[]
   subscriptions Subscription[]
@@ -439,19 +446,26 @@ model Order {
   customer           Customer       @relation(fields: [customerId], references: [id])
   status             OrderStatus    @default(awaiting_payment)
   source             OrderSource    @default(CHECKOUT)
-  currency           Currency       @default(UGX)
+  currency           Currency       @default(AUD)
   subtotalAmount     Int
   discountAmount     Int
   deliveryFeeAmount  Int
   totalAmount        Int
   paymentMethod      PaymentMethod
   deliveryZone       DeliveryZoneId
-  deliveryDistrict   String
-  deliveryArea       String
+  /// Australian address
+  deliveryLine1      String?
+  deliverySuburb     String?
+  deliveryState      String?
+  deliveryPostcode   String?
+  /// Legacy Uganda address (orders before the move to Australia)
+  deliveryDistrict   String?
+  deliveryArea       String?
   deliveryDirections String?
   giftMessage        String?
   // "This is a business purchase" at checkout
   businessName       String?
+  /// Business tax number: the ABN (11 digits) for Australian orders
   businessTin        String?
   invoiceRequested   Boolean        @default(false)
   subscriptionId     String?
@@ -493,7 +507,7 @@ model Payment {
   id           String        @id @default(cuid())
   orderId      String
   order        Order         @relation(fields: [orderId], references: [id])
-  /// manual | flutterwave | pesapal
+  /// manual | stripe
   provider     String
   method       PaymentMethod
   status       PaymentStatus @default(PENDING)
@@ -526,10 +540,16 @@ model Subscription {
   discountPct        Int
   paymentMethod      PaymentMethod
   deliveryZone       DeliveryZoneId
-  deliveryDistrict   String
-  deliveryArea       String
+  deliveryLine1      String?
+  deliverySuburb     String?
+  deliveryState      String?
+  deliveryPostcode   String?
+  deliveryDistrict   String?
+  deliveryArea       String?
   deliveryDirections String?
   originOrderId      String?
+  /// Card saved at the first payment (Stripe pm_…), charged for renewals
+  savedPaymentMethodId String?
 
   cycles        SubscriptionCycle[]
   renewalOrders Order[]             @relation("RenewalOrders")

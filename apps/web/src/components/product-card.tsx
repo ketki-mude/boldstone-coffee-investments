@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { ROAST_LABEL, formatMoney, type Product } from '@boldstone/shared';
-import { cn } from '@/lib/format';
+import { cn, tasteLine } from '@/lib/format';
 import { ProductBag } from './product-bag';
 import { SampleBadge } from './ui';
 
@@ -30,7 +30,7 @@ export function ProductCard({ product, className, priority }: { product: Product
         />
       </div>
       <h3 className="mt-3 font-display text-[1.15rem] leading-tight sm:mt-4 sm:text-[1.375rem]">{product.name}</h3>
-      <p className="mt-1 text-sm text-ink-2 sm:text-[0.9375rem]">{product.tastingNotes.join(', ')}</p>
+      <p className="mt-1 text-sm text-ink-2 sm:text-[0.9375rem]">{tasteLine(product)}</p>
       <p className="tabular mt-2 text-[0.9375rem]">
         <span className="text-ink-3">from </span>
         {formatMoney(from)}

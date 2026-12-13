@@ -184,7 +184,11 @@ export default async function LotPage({ params }: Props) {
                   </li>
                   <li className="flex items-center gap-2.5">
                     <IconCheck size={16} className="text-leaf" />
-                    {farm ? `${FARM_TYPE_LABEL[farm.type]} · ${farm.producers > 1 ? `${farm.producers} producers` : 'single estate'}` : 'Partner growers'}
+                    {farm
+                      ? [FARM_TYPE_LABEL[farm.type], farm.producers ? (farm.producers > 1 ? `${farm.producers} producers` : 'single estate') : null]
+                          .filter(Boolean)
+                          .join(' · ')
+                      : 'Partner growers'}
                   </li>
                   {lot.certifications.length === 0 && (
                     <li className="flex items-center gap-2.5 text-ink-3">

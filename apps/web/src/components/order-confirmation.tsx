@@ -5,7 +5,6 @@ import { useEffect, useState } from 'react';
 import {
   FREQUENCY_LABEL,
   PAYMENT_LABEL,
-  company,
   deliveryZones,
   formatMoney,
   type CartLine,
@@ -13,6 +12,7 @@ import {
   type DeliveryZoneId,
   type OrderConfirmation as Order,
 } from '@boldstone/shared';
+import { useCart } from '@/lib/cart';
 import { cn, isoDate } from '@/lib/format';
 import { IconCheck, IconChat } from './icons';
 import { buttonClass } from './ui';
@@ -35,26 +35,56 @@ const STAGES = [
 ] as const;
 
 export function OrderConfirmation({ orderNumber }: { orderNumber: string }) {
+  const { clear } = useCart();
   const [data, setData] = useState<Stored | null>(null);
   const [loaded, setLoaded] = useState(false);
+  const [paymentFailed, setPaymentFailed] = useState(false);
 
   useEffect(() => {
+    // After a bank's 3-D Secure page, Stripe sends the customer back here with the outcome.
+    const redirect = new URLSearchParams(window.location.search).get('redirect_status');
     try {
       const raw = sessionStorage.getItem('boldstone.lastOrder');
       if (raw) {
         const parsed = JSON.parse(raw) as Stored;
-        if (parsed.order?.orderNumber === orderNumber) setData(parsed);
+        if (parsed.order?.orderNumber === orderNumber) {
+          if (redirect === 'succeeded') parsed.order.status = 'paid';
+          setData(parsed);
+        }
       }
     } catch {
       /* ignore */
     }
+    if (redirect === 'succeeded') clear();
+    if (redirect === 'failed') setPaymentFailed(true);
     setLoaded(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [orderNumber]);
 
   const order = data?.order;
   const firstName = data?.customer.fullName.split(' ')[0];
   const zone = deliveryZones.find((z) => z.id === data?.zone);
   const current = order ? STAGES.findIndex((s) => s.id === order.status) : 0;
+
+  if (paymentFailed) {
+    return (
+      <div className="mx-auto max-w-3xl">
+        <p className="eyebrow text-ink-3">Order {orderNumber}</p>
+        <h1 className="mt-3 text-[2.6rem] leading-[1.02] sm:text-[3.4rem]">Your payment didn’t go through.</h1>
+        <p className="mt-6 max-w-xl text-lg leading-relaxed text-ink-2">
+          Nothing was charged and your bag is still saved. Please try again, or use another card.
+        </p>
+        <div className="mt-10 flex flex-col gap-3 sm:flex-row">
+          <Link href="/checkout" className={buttonClass('primary', 'lg')}>
+            Back to checkout
+          </Link>
+          <Link href="/contact" className={buttonClass('secondary', 'lg')}>
+            <IconChat size={18} /> Contact us
+          </Link>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="mx-auto max-w-3xl">
@@ -68,7 +98,13 @@ export function OrderConfirmation({ orderNumber }: { orderNumber: string }) {
         <span className="text-ink-3">Your order is in.</span>
       </h1>
 
-      {order && <p className="mt-6 max-w-xl text-lg leading-relaxed text-ink-2">{order.nextStep}</p>}
+      {order && (
+        <p className="mt-6 max-w-xl text-lg leading-relaxed text-ink-2">
+          {order.status === 'paid'
+            ? `Payment received – thank you. We’ll roast your coffee and email you when it’s on its way.`
+            : order.nextStep}
+        </p>
+      )}
 
       {/* Progress */}
       <ol className="mt-12 grid grid-cols-6 gap-1.5" aria-label="Order progress">
@@ -81,7 +117,9 @@ export function OrderConfirmation({ orderNumber }: { orderNumber: string }) {
           </li>
         ))}
       </ol>
-      <p className="mt-3 text-sm text-ink-3 sm:hidden">Step 1 of 6 · {STAGES[current]?.label}</p>
+      <p className="mt-3 text-sm text-ink-3 sm:hidden">
+        Step {current + 1} of 6 · {STAGES[current]?.label}
+      </p>
 
       {order && (
         <div className="mt-12 grid gap-8 rounded-[3px] border border-line bg-paper-2/50 p-6 sm:grid-cols-2 sm:p-8">
@@ -134,9 +172,9 @@ export function OrderConfirmation({ orderNumber }: { orderNumber: string }) {
         <Link href="/shop" className={buttonClass('primary', 'lg')}>
           Back to the shop
         </Link>
-        <a href={company.whatsapp} className={buttonClass('secondary', 'lg')}>
-          <IconChat size={18} /> Questions? WhatsApp us
-        </a>
+        <Link href="/contact" className={buttonClass('secondary', 'lg')}>
+          <IconChat size={18} /> Questions? Contact us
+        </Link>
       </div>
       {data?.customer.email && (
         <p className="mt-6 text-sm text-ink-3">

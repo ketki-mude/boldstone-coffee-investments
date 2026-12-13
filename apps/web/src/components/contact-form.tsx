@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { company } from '@boldstone/shared';
 import { cn } from '@/lib/format';
 import { IconCheck } from './icons';
 import { buttonClass } from './ui';
@@ -9,7 +10,6 @@ const TOPICS = [
   { v: 'order', l: 'An order or delivery' },
   { v: 'wholesale', l: 'Green coffee / wholesale' },
   { v: 'cafe', l: 'Coffee for a café or office' },
-  { v: 'data', l: 'Boldstone Data' },
   { v: 'other', l: 'Something else' },
 ];
 
@@ -29,7 +29,9 @@ export function ContactForm({ initialTopic }: { initialTopic?: string }) {
           <IconCheck size={20} />
         </span>
         <p className="mt-4 font-display text-2xl">Thanks, {f.name.split(' ')[0]}.</p>
-        <p className="mt-2 text-ink-2">We usually reply within 2 working days. For anything urgent, WhatsApp is fastest.</p>
+        <p className="mt-2 text-ink-2">
+          We usually reply within 2 working days. For anything urgent, call us on {company.phones[0].number}.
+        </p>
       </div>
     );
   }
@@ -57,7 +59,7 @@ export function ContactForm({ initialTopic }: { initialTopic?: string }) {
               contactName: f.name.trim(),
               email: f.email.trim(),
               phone: f.phone.trim() || undefined,
-              country: 'Uganda',
+              country: 'Australia',
               message: `[${topic}] ${f.message.trim()}`,
             }),
           });

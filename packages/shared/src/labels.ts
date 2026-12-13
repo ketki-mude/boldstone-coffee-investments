@@ -1,4 +1,5 @@
 import type {
+  AustralianState,
   BrewMethod,
   FarmType,
   Grind,
@@ -38,12 +39,10 @@ export const ROAST_POSITION: Record<RoastLevel, number> = {
   dark: 0.88,
 };
 
+/** Wording from the manager's review: every coffee comes as Roasted Beans or Ground Coffee. */
 export const GRIND_LABEL: Record<Grind, string> = {
-  'whole-bean': 'Whole bean',
-  espresso: 'Espresso (fine)',
-  'moka-pot': 'Moka pot (fine–medium)',
-  filter: 'Filter / pour-over (medium)',
-  'french-press': 'French press (coarse)',
+  'whole-bean': 'Roasted Beans',
+  ground: 'Ground Coffee',
 };
 
 export const BREW_LABEL: Record<BrewMethod, string> = {
@@ -75,8 +74,16 @@ export const FREQUENCY_LABEL: Record<SubscriptionFrequency, string> = {
 };
 
 export const PAYMENT_LABEL: Record<PaymentMethod, string> = {
-  'mtn-momo': 'MTN Mobile Money',
-  'airtel-money': 'Airtel Money',
-  card: 'Visa / Mastercard',
-  'cash-on-delivery': 'Pay on delivery',
+  card: 'Card, Apple Pay or Google Pay',
+};
+
+export const STATE_LABEL: Record<AustralianState, string> = {
+  NSW: 'New South Wales',
+  VIC: 'Victoria',
+  QLD: 'Queensland',
+  WA: 'Western Australia',
+  SA: 'South Australia',
+  TAS: 'Tasmania',
+  ACT: 'Australian Capital Territory',
+  NT: 'Northern Territory',
 };

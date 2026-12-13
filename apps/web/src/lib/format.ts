@@ -1,6 +1,14 @@
-export function altitude([min, max]: [number, number]): string {
-  const f = (n: number) => n.toLocaleString('en-US');
+/** "1,280–1,360 m". Empty when the altitude isn't confirmed yet. */
+export function altitude(range?: [number, number]): string {
+  if (!range) return '';
+  const [min, max] = range;
+  const f = (n: number) => n.toLocaleString('en-AU');
   return min === max ? `${f(min)} m` : `${f(min)}–${f(max)} m`;
+}
+
+/** "+61 413 008 254" → "tel:+61413008254" */
+export function telHref(phone: string): string {
+  return `tel:${phone.replace(/[^+0-9]/g, '')}`;
 }
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -25,6 +33,11 @@ export function joinNatural(items: string[]): string {
 export function regionLabel(r?: { name: string; district: string }, sep = ' · '): string {
   if (!r) return '';
   return r.name === r.district ? r.name : `${r.name}${sep}${r.district}`;
+}
+
+/** Tasting notes, or the tagline while the notes are still being written. */
+export function tasteLine(p: { tastingNotes: string[]; tagline: string }, sep = ', '): string {
+  return p.tastingNotes.length > 0 ? p.tastingNotes.join(sep) : p.tagline;
 }
 
 export function cn(...classes: (string | false | null | undefined)[]): string {

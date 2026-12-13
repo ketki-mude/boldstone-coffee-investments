@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { FREE_DELIVERY_THRESHOLD, formatMoney } from '@boldstone/shared';
+import { CardMarks } from '@/components/card-marks';
 import { IconArrowRight, IconLeaf, IconScan, IconTruck } from '@/components/icons';
 import { Photo } from '@/components/photo';
 import { ProductCard } from '@/components/product-card';
@@ -23,11 +24,12 @@ export default async function HomePage() {
             Coffee you can trace back to <em className="italic text-leaf" style={{ fontVariationSettings: "'SOFT' 100, 'WONK' 1" }}>the&nbsp;tree.</em>
           </h1>
           <p className="mt-5 max-w-[30rem] text-[1.0625rem] leading-relaxed text-ink-2 sm:text-lg">
-            Grown and roasted in Western Uganda, delivered to your door. Every bag has a code that shows the farm it came from.
+            Grown in Uganda, roasted locally in Melbourne and delivered to your door. Every bag has a code that traces it to the farm
+            where your coffee was grown.
           </p>
           <div className="mt-8 flex flex-col gap-3 sm:flex-row">
             <LinkButton href="/shop" size="lg" arrow>
-              Shop coffee
+              Shop Coffee
             </LinkButton>
             <LinkButton href="/business" size="lg" variant="secondary">
               Buying for a business?
@@ -35,13 +37,13 @@ export default async function HomePage() {
           </div>
           <ul className="mt-8 flex flex-wrap gap-x-6 gap-y-2 text-sm text-ink-2">
             <li className="flex items-center gap-2">
-              <IconLeaf size={16} className="text-leaf" /> Roasted every week
+              <IconLeaf size={16} className="text-leaf" /> Roasted every week in Melbourne
             </li>
             <li className="flex items-center gap-2">
               <IconTruck size={16} className="text-leaf" /> Free delivery over {formatMoney(FREE_DELIVERY_THRESHOLD, { compact: true })}
             </li>
             <li className="flex items-center gap-2">
-              <span className="rounded-[2px] bg-[#ffcc00] px-1 font-mono text-[0.625rem] font-medium leading-4 text-[#1b1b1b]">MoMo</span> Pay by mobile money
+              <CardMarks label={false} /> Visa, Mastercard &amp; Amex
             </li>
           </ul>
         </div>
@@ -93,13 +95,13 @@ export default async function HomePage() {
       {/* ───────────── For business ───────────── */}
       <section className="border-t border-line py-14 lg:py-20">
         <div className="container-x">
-          <h2 className="text-[2rem] sm:text-[2.6rem]">For business</h2>
+          <h2 className="text-[2rem] sm:text-[2.6rem]">For Business</h2>
           <div className="mt-8 grid gap-4 md:grid-cols-2">
             <BusinessDoor
               href="/wholesale"
               who="Cafés, hotels & offices"
               title="Roasted coffee in bulk"
-              body="Wholesale prices from 5 kg a month, delivered across Uganda. Pay by invoice."
+              body="Wholesale prices from 5 kg a month, delivered across Australia. Pay by invoice."
               cta="Apply for wholesale"
             />
             <BusinessDoor

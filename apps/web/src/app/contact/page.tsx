@@ -1,11 +1,12 @@
 import type { Metadata } from 'next';
 import { company } from '@boldstone/shared';
 import { ContactForm } from '@/components/contact-form';
-import { IconChat, IconMail, IconPhone, IconPin } from '@/components/icons';
+import { IconMail, IconPhone, IconPin } from '@/components/icons';
+import { telHref } from '@/lib/format';
 
 export const metadata: Metadata = {
   title: 'Contact',
-  description: `Talk to Boldstone in Fort Portal — orders, green coffee, partnerships. ${company.office}.`,
+  description: 'Talk to Boldstone Coffee about an order, wholesale, green coffee or working with us. Phone, email or the form.',
 };
 
 export default async function ContactPage({ searchParams }: { searchParams: Promise<{ topic?: string }> }) {
@@ -20,8 +21,9 @@ export default async function ContactPage({ searchParams }: { searchParams: Prom
           <li className="flex items-start gap-4 py-5">
             <IconPin size={20} className="mt-0.5 text-leaf" />
             <span>
-              <span className="block font-medium">Office</span>
-              <span className="text-ink-2">{company.office}</span>
+              <span className="block font-medium">Where we are</span>
+              <span className="block text-ink-2">Roastery: {company.roastery}</span>
+              <span className="block text-ink-2">Farm office: {company.office}</span>
             </span>
           </li>
           <li className="flex items-start gap-4 py-5">
@@ -29,8 +31,8 @@ export default async function ContactPage({ searchParams }: { searchParams: Prom
             <span>
               <span className="block font-medium">Phone</span>
               {company.phones.map((p) => (
-                <a key={p} href={`tel:${p.replace(/\s/g, '')}`} className="block text-ink-2 hover:text-ink">
-                  {p}
+                <a key={p.number} href={telHref(p.number)} className="block text-ink-2 hover:text-ink">
+                  <span className="text-ink-3">{p.label}</span> {p.number}
                 </a>
               ))}
             </span>
@@ -41,15 +43,6 @@ export default async function ContactPage({ searchParams }: { searchParams: Prom
               <span className="block font-medium">Email</span>
               <a href={`mailto:${company.email}`} className="break-all text-ink-2 hover:text-ink">
                 {company.email}
-              </a>
-            </span>
-          </li>
-          <li className="flex items-start gap-4 py-5">
-            <IconChat size={20} className="mt-0.5 text-leaf" />
-            <span>
-              <span className="block font-medium">WhatsApp</span>
-              <a href={company.whatsapp} className="text-ink-2 hover:text-ink">
-                Message us — usually the fastest way
               </a>
             </span>
           </li>

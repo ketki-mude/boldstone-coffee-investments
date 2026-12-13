@@ -19,7 +19,7 @@ import { PurchasePanel } from '@/components/purchase-panel';
 import { RoastMeter, SampleBadge, ScaleBar, Spec, TextLink } from '@/components/ui';
 import { BREW_GUIDES } from '@/lib/brew';
 import { getProduct, getProducts, sampleProductSlugs } from '@/lib/data';
-import { altitude, joinNatural, regionLabel } from '@/lib/format';
+import { altitude, joinNatural, tasteLine } from '@/lib/format';
 
 type Props = { params: Promise<{ slug: string }>; searchParams: Promise<{ grind?: string; purchase?: string }> };
 
@@ -32,7 +32,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const product = await getProduct(slug);
   if (!product) return {};
   return {
-    title: `${product.name} — ${product.tastingNotes.join(', ')}`,
+    title: `${product.name} — ${tasteLine(product)}`,
     description: `${product.tagline}. ${product.description}`,
   };
 }
@@ -106,9 +106,9 @@ export default async function ProductPage({ params, searchParams }: Props) {
           <p className="eyebrow text-ink-3">{region?.name}, Uganda</p>
           <h1 className="mt-2 text-[2.4rem] leading-[1] sm:text-[3.2rem]">{product.name}</h1>
           <p className="mt-2 font-display text-xl text-ink-2" style={{ fontVariationSettings: "'SOFT' 100" }}>
-            <em>{product.tastingNotes.join(' · ')}</em>
+            <em>{tasteLine(product, ' · ')}</em>
           </p>
-          <p className="mt-4 leading-relaxed text-ink-2">{product.tagline}.</p>
+          {product.tastingNotes.length > 0 && <p className="mt-4 leading-relaxed text-ink-2">{product.tagline}.</p>}
           <RoastMeter level={product.roastLevel} className="mt-4" />
 
           <div className="mt-7 border-t border-line pt-7">
@@ -134,11 +134,12 @@ export default async function ProductPage({ params, searchParams }: Props) {
 
             <Disclosure title="Where it’s from">
               <dl className="grid grid-cols-2 gap-x-6 gap-y-4">
-                <Spec label="Region" value={regionLabel(region, ', ')} />
-                <Spec label="Altitude" value={altitude(product.altitudeM)} />
+                <Spec label="Region" value={region ? `${region.name}, Western Uganda` : 'Western Uganda'} />
+                {product.altitudeM && <Spec label="Altitude" value={altitude(product.altitudeM)} />}
                 <Spec label="Coffee" value={species} />
                 <Spec label="Process" value={PROCESS_LABEL[product.process]} />
-                <Spec label="Grown by" value={farm ? farm.name : 'Partner growers'} className="col-span-2" />
+                <Spec label="Grown by" value={farm?.grownBy ?? farm?.name ?? 'Partner growers'} />
+                {farm?.acres && <Spec label="Farm" value={`${farm.name} · ${farm.acres} acres`} />}
               </dl>
               {(farm?.summary ?? region?.summary) && <p className="mt-4 leading-relaxed text-ink-2">{farm?.summary ?? region?.summary}</p>}
               <div className="mt-4 flex flex-col items-start gap-2.5">

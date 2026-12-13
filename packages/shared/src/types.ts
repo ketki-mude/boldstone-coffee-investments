@@ -7,10 +7,10 @@
 
 /* ───────────────────────────── Money ───────────────────────────── */
 
-export type Currency = 'UGX' | 'USD';
+export type Currency = 'AUD' | 'USD' | 'UGX';
 
-/** Money is always stored as an integer in the currency's minor unit.
- *  UGX has no minor unit (1 = 1 shilling); USD minor unit is the cent. */
+/** Money is always stored as an integer in the currency's minor unit:
+ *  cents for AUD and USD. UGX (legacy Uganda prices) has no minor unit. */
 export interface Money {
   amount: number;
   currency: Currency;
@@ -42,10 +42,14 @@ export interface Farm {
   regionId: string;
   lat: number;
   lon: number;
-  /** Total coffee area in acres. */
-  acres: number;
-  altitudeM: [number, number];
-  producers: number;
+  /** Total coffee area in acres. Unset until the team confirms it. */
+  acres?: number;
+  /** Unset until the team confirms it. */
+  altitudeM?: [number, number];
+  /** Number of growers. Unset until the team confirms it. */
+  producers?: number;
+  /** The family or group who farm it, e.g. "Muhereza Patrick & Family". */
+  grownBy?: string;
   species: Species[];
   shadeTrees: string[];
   practices: string[];
@@ -58,7 +62,8 @@ export interface Farm {
 
 export type RoastLevel = 'light' | 'medium' | 'medium-dark' | 'dark';
 
-export type Grind = 'whole-bean' | 'espresso' | 'moka-pot' | 'filter' | 'french-press';
+/** Every coffee comes as whole roasted beans or ground. */
+export type Grind = 'whole-bean' | 'ground';
 
 export type BrewMethod = 'espresso' | 'moka-pot' | 'filter' | 'french-press' | 'milk-drinks';
 
@@ -107,7 +112,8 @@ export interface Product {
   /** Green lot this coffee is roasted from, when known. */
   lotCode?: string;
   varieties: string[];
-  altitudeM: [number, number];
+  /** Unset until the team confirms it. */
+  altitudeM?: [number, number];
   tastingNotes: string[];
   profile: TasteProfile;
   bestFor: BrewMethod[];
@@ -224,7 +230,7 @@ export interface CartLine {
   frequency?: SubscriptionFrequency;
 }
 
-export type DeliveryZoneId = 'fort-portal' | 'kampala' | 'upcountry' | 'pickup';
+export type DeliveryZoneId = 'australia';
 
 export interface DeliveryZone {
   id: DeliveryZoneId;
@@ -234,7 +240,10 @@ export interface DeliveryZone {
   fee: Money;
 }
 
-export type PaymentMethod = 'mtn-momo' | 'airtel-money' | 'card' | 'cash-on-delivery';
+/** Card covers Visa, Mastercard, Amex, Apple Pay and Google Pay (all through Stripe). */
+export type PaymentMethod = 'card';
+
+export type AustralianState = 'NSW' | 'VIC' | 'QLD' | 'WA' | 'SA' | 'TAS' | 'ACT' | 'NT';
 
 export interface CheckoutRequest {
   lines: CartLine[];
@@ -245,8 +254,12 @@ export interface CheckoutRequest {
   };
   delivery: {
     zone: DeliveryZoneId;
-    district: string;
-    area: string;
+    /** Street address, e.g. "12 Smith Street, Unit 4". */
+    line1: string;
+    suburb: string;
+    state: AustralianState;
+    postcode: string;
+    /** Delivery notes for the courier. */
     directions?: string;
   };
   payment: PaymentMethod;
@@ -257,8 +270,8 @@ export interface CheckoutRequest {
 
 export interface BusinessPurchase {
   companyName: string;
-  /** Uganda Revenue Authority Taxpayer Identification Number. */
-  tin?: string;
+  /** Australian Business Number (11 digits). */
+  abn?: string;
   /** Buyer needs a tax invoice for their books. */
   invoice: boolean;
 }
@@ -282,6 +295,8 @@ export interface OrderConfirmation {
   payment: PaymentMethod;
   /** Human-readable next step for the customer. */
   nextStep: string;
+  /** Stripe PaymentIntent client secret: the browser uses it to show the card form. */
+  paymentClientSecret?: string;
   /** Present when the order includes a subscription. */
   subscription?: {
     frequency: SubscriptionFrequency;

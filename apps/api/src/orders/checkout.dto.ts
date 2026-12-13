@@ -15,10 +15,14 @@ import {
   Max,
   MaxLength,
   Min,
+  Validate,
   ValidateIf,
   ValidateNested,
+  ValidatorConstraint,
+  type ValidatorConstraintInterface,
 } from 'class-validator';
 import type {
+  AustralianState,
   BusinessPurchase,
   CartLine,
   CheckoutRequest,
@@ -28,21 +32,43 @@ import type {
   PurchaseType,
   SubscriptionFrequency,
 } from '@boldstone/shared';
+import { isAustralianPhone, isValidAbn } from '@boldstone/shared';
 
-export const GRIND_VALUES: Grind[] = ['whole-bean', 'espresso', 'moka-pot', 'filter', 'french-press'];
+export const GRIND_VALUES: Grind[] = ['whole-bean', 'ground'];
 export const PURCHASE_VALUES: PurchaseType[] = ['one-time', 'subscription'];
 export const FREQUENCY_VALUES: SubscriptionFrequency[] = ['every-2-weeks', 'monthly', 'every-2-months'];
-export const ZONE_VALUES: DeliveryZoneId[] = ['fort-portal', 'kampala', 'upcountry', 'pickup'];
-export const PAYMENT_VALUES: PaymentMethod[] = ['mtn-momo', 'airtel-money', 'card', 'cash-on-delivery'];
+export const ZONE_VALUES: DeliveryZoneId[] = ['australia'];
+export const PAYMENT_VALUES: PaymentMethod[] = ['card'];
+export const STATE_VALUES: AustralianState[] = ['NSW', 'VIC', 'QLD', 'WA', 'SA', 'TAS', 'ACT', 'NT'];
 export const MAX_QUANTITY_PER_LINE = 20;
 
+@ValidatorConstraint({ name: 'auPhone' })
+export class IsAustralianPhoneConstraint implements ValidatorConstraintInterface {
+  validate(value: unknown): boolean {
+    return typeof value === 'string' && isAustralianPhone(value);
+  }
+  defaultMessage(): string {
+    return 'phone must be an Australian number, e.g. 0412 345 678';
+  }
+}
+
+@ValidatorConstraint({ name: 'abn' })
+export class IsAbnConstraint implements ValidatorConstraintInterface {
+  validate(value: unknown): boolean {
+    return typeof value === 'string' && isValidAbn(value);
+  }
+  defaultMessage(): string {
+    return 'ABN must be the 11-digit number on your ABN registration';
+  }
+}
+
 export class CartLineDto implements CartLine {
-  @ApiProperty({ example: 'BS-KYE-500|espresso|subscription|monthly' })
+  @ApiProperty({ example: 'BS-KYE-500|ground|subscription|monthly' })
   @IsString()
   @MaxLength(200)
   key: string;
 
-  @ApiProperty({ example: 'kyenjojo-estate' })
+  @ApiProperty({ example: 'legacy-coffee-estate' })
   @IsString()
   @MaxLength(100)
   productSlug: string;
@@ -73,7 +99,7 @@ export class CartLineDto implements CartLine {
 }
 
 export class CheckoutCustomerDto {
-  @ApiProperty({ example: 'Jane Akello' })
+  @ApiProperty({ example: 'Jane Citizen' })
   @IsString()
   @Length(2, 120)
   fullName: string;
@@ -83,8 +109,9 @@ export class CheckoutCustomerDto {
   @MaxLength(200)
   email: string;
 
-  @ApiProperty({ example: '+256 772 000 000' })
-  @Matches(/^\+?[0-9][0-9 ()-]{7,19}$/, { message: 'phone must be a valid phone number, e.g. +256 772 000 000' })
+  @ApiProperty({ example: '0412 345 678' })
+  @IsString()
+  @Validate(IsAustralianPhoneConstraint)
   phone: string;
 }
 
@@ -93,15 +120,23 @@ export class CheckoutDeliveryDto {
   @IsIn(ZONE_VALUES)
   zone: DeliveryZoneId;
 
-  @ApiProperty({ example: 'Kampala' })
+  @ApiProperty({ example: '12 Smith Street' })
+  @IsString()
+  @Length(3, 200)
+  line1: string;
+
+  @ApiProperty({ example: 'Fitzroy' })
   @IsString()
   @Length(2, 80)
-  district: string;
+  suburb: string;
 
-  @ApiProperty({ example: 'Kololo, Acacia Avenue' })
-  @IsString()
-  @Length(2, 200)
-  area: string;
+  @ApiProperty({ enum: STATE_VALUES })
+  @IsIn(STATE_VALUES)
+  state: AustralianState;
+
+  @ApiProperty({ example: '3065' })
+  @Matches(/^[0-9]{4}$/, { message: 'postcode must be 4 digits' })
+  postcode: string;
 
   @ApiPropertyOptional()
   @IsOptional()
@@ -111,15 +146,16 @@ export class CheckoutDeliveryDto {
 }
 
 export class CheckoutBusinessDto implements BusinessPurchase {
-  @ApiProperty({ example: 'Mountains of the Moon Café' })
+  @ApiProperty({ example: 'Smith Street Café' })
   @IsString()
   @Length(2, 120)
   companyName: string;
 
-  @ApiPropertyOptional({ example: '1000123456', description: 'URA TIN (10 digits)' })
+  @ApiPropertyOptional({ example: '51 824 753 556', description: 'Australian Business Number (11 digits)' })
   @IsOptional()
-  @Matches(/^[0-9]{10}$/, { message: 'TIN must be the 10-digit number on your URA certificate' })
-  tin?: string;
+  @IsString()
+  @Validate(IsAbnConstraint)
+  abn?: string;
 
   @ApiProperty({ description: 'Buyer needs a tax invoice' })
   @IsBoolean()

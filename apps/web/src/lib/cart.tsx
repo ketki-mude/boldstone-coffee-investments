@@ -10,7 +10,8 @@ import {
 } from '@boldstone/shared';
 import { createContext, useCallback, useContext, useEffect, useMemo, useReducer, useState, type ReactNode } from 'react';
 
-const STORAGE_KEY = 'boldstone.cart.v1';
+// v2: Australian shop (AUD, beans or ground). Carts saved before the switch are dropped.
+const STORAGE_KEY = 'boldstone.cart.v2';
 
 type Action =
   | { type: 'add'; line: Omit<CartLine, 'key'> }

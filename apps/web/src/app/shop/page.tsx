@@ -5,8 +5,9 @@ import { ShopGrid } from '@/components/shop-grid';
 import { getProducts } from '@/lib/data';
 
 export const metadata: Metadata = {
-  title: 'Shop coffee',
-  description: 'Roasted coffee beans and ground coffee from Western Uganda, roasted in Fort Portal. One-off bags or monthly subscriptions.',
+  title: 'Shop Coffee',
+  description:
+    'Ugandan coffee, roasted every week in Melbourne and delivered across Australia. Whole beans or ground, one-off bags or subscriptions.',
 };
 
 const BREWS = ['espresso', 'moka-pot', 'filter', 'french-press', 'milk-drinks'];
@@ -18,8 +19,8 @@ export default async function ShopPage({ searchParams }: { searchParams: Promise
   return (
     <>
       <section className="container-x pb-6 pt-8 lg:pb-8 lg:pt-12">
-        <h1 className="text-[2.4rem] leading-[1] sm:text-[3.4rem]">Shop coffee</h1>
-        <p className="mt-3 text-ink-2">Roasted every week in Fort Portal. Whole bean or ground — subscribe to any coffee and save 10%.</p>
+        <h1 className="text-[2.4rem] leading-[1] sm:text-[3.4rem]">Shop Coffee</h1>
+        <p className="mt-3 text-ink-2">Roasted every week in Melbourne, Australia. Whole bean or ground – subscribe to any coffee and save 10%.</p>
       </section>
 
       <section className="container-x pb-16">

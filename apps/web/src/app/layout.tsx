@@ -39,15 +39,15 @@ export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   robots: ALLOW_INDEXING ? undefined : { index: false, follow: false },
   title: {
-    default: 'Boldstone — Traceable coffee from Western Uganda',
+    default: 'Boldstone Coffee — Grown in Uganda, roasted in Melbourne',
     template: '%s · Boldstone',
   },
   description:
-    'Roasted coffee and green coffee lots from Fort Portal, Kyenjojo and the Rwenzori foothills. Every bag traced back to the farm it came from.',
+    'Ugandan coffee from Kyenjojo and Fort Portal, roasted every week in Melbourne and delivered across Australia. Every bag traced back to the farm it came from.',
   openGraph: {
     type: 'website',
     siteName: 'Boldstone',
-    locale: 'en_UG',
+    locale: 'en_AU',
   },
   twitter: { card: 'summary_large_image' },
   other: { 'theme-color': '#0f2620' },

@@ -3,21 +3,21 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
-import { company } from "@boldstone/shared";
+import { FREE_DELIVERY_THRESHOLD, company, formatMoney } from "@boldstone/shared";
 import { useCart } from "@/lib/cart";
-import { cn } from "@/lib/format";
+import { cn, telHref } from "@/lib/format";
 import { IconBag, IconClose, IconMenu } from "./icons";
 import { Wordmark } from "./wordmark";
 
 /** Three doors: buy coffee, buy for a business, read the story. Everything else is one tap deeper or in the footer. */
 export const NAV = [
-  { href: "/shop", label: "Shop coffee", also: ["/subscriptions"] },
+  { href: "/shop", label: "Shop Coffee", also: ["/subscriptions"] },
   {
     href: "/business",
-    label: "For business",
+    label: "For Business",
     also: ["/wholesale", "/green-coffee"],
   },
-  { href: "/about", label: "Our story", also: ["/origins"] },
+  { href: "/about", label: "Our Story", also: ["/origins"] },
 ];
 
 const MORE = [
@@ -58,9 +58,14 @@ export function SiteHeader() {
       <div className="bg-forest text-paper/85">
         <div className="container-x flex h-9 items-center justify-between gap-4 font-mono text-[0.6875rem] uppercase tracking-[0.12em]">
           <p className="truncate">
-            Roasted in Fort Portal · Delivered across Uganda
+            <span className="sm:hidden">Roasted in Melbourne · Delivered across Australia</span>
+            <span className="hidden sm:inline">
+              Grown in Uganda, Roasted Locally in Melbourne, Delivered Across Australia
+            </span>
           </p>
-          <p className="hidden md:block">Free delivery over UGX 150k</p>
+          <p className="hidden shrink-0 lg:block">
+            Free delivery over {formatMoney(FREE_DELIVERY_THRESHOLD, { compact: true })}
+          </p>
         </div>
       </div>
 
@@ -198,14 +203,20 @@ export function SiteHeader() {
           </div>
           <div className="mt-10 space-y-2 text-sm text-ink-2">
             <p className="eyebrow text-ink-3">Talk to us</p>
-            <p>{company.phones[0]}</p>
+            {company.phones.map((p) => (
+              <p key={p.number}>
+                <a href={telHref(p.number)} className="hover:text-ink">
+                  {p.label} {p.number}
+                </a>
+              </p>
+            ))}
             <p>{company.email}</p>
-            <a
-              href={company.whatsapp}
+            <Link
+              href="/contact"
               className="inline-block font-medium text-leaf underline"
             >
-              Message us on WhatsApp
-            </a>
+              Send us a message
+            </Link>
           </div>
         </nav>
       </div>

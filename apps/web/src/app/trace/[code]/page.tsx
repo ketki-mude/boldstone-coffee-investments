@@ -128,14 +128,31 @@ export default async function TraceResultPage({ params }: Props) {
                   <dt className="eyebrow text-ink-3">Region</dt>
                   <dd className="mt-1">{region?.name}</dd>
                 </div>
-                <div>
-                  <dt className="eyebrow text-ink-3">Altitude</dt>
-                  <dd className="mt-1">{altitude(farm.altitudeM)}</dd>
-                </div>
-                <div className="col-span-2">
-                  <dt className="eyebrow text-ink-3">Shade trees</dt>
-                  <dd className="mt-1">{farm.shadeTrees.join(', ')}</dd>
-                </div>
+                {farm.altitudeM ? (
+                  <div>
+                    <dt className="eyebrow text-ink-3">Altitude</dt>
+                    <dd className="mt-1">{altitude(farm.altitudeM)}</dd>
+                  </div>
+                ) : (
+                  farm.acres && (
+                    <div>
+                      <dt className="eyebrow text-ink-3">Farm size</dt>
+                      <dd className="mt-1">{farm.acres} acres</dd>
+                    </div>
+                  )
+                )}
+                {farm.grownBy && (
+                  <div className="col-span-2">
+                    <dt className="eyebrow text-ink-3">Farmers</dt>
+                    <dd className="mt-1">{farm.grownBy}</dd>
+                  </div>
+                )}
+                {farm.shadeTrees.length > 0 && (
+                  <div className="col-span-2">
+                    <dt className="eyebrow text-ink-3">Shade trees</dt>
+                    <dd className="mt-1">{farm.shadeTrees.join(', ')}</dd>
+                  </div>
+                )}
               </dl>
               <Link href={`/origins#${farm.id}`} className="mt-5 inline-flex items-center gap-1.5 text-sm font-medium text-leaf">
                 More about the farm <IconArrowRight size={15} />

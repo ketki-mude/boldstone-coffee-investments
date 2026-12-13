@@ -3,6 +3,7 @@ import type { BrewMethod, Grind } from '@boldstone/shared';
 export interface BrewGuide {
   method: BrewMethod;
   title: string;
+  /** Which of the two options to suggest: whole beans for espresso machines (grind fresh), ground for the rest. */
   grind: Grind;
   ratio: string;
   water: string;
@@ -14,7 +15,7 @@ export const BREW_GUIDES: Record<BrewMethod, BrewGuide> = {
   espresso: {
     method: 'espresso',
     title: 'Espresso',
-    grind: 'espresso',
+    grind: 'whole-bean',
     ratio: '18 g in · 36 g out',
     water: '92–94 °C',
     time: '25–30 s',
@@ -23,7 +24,7 @@ export const BREW_GUIDES: Record<BrewMethod, BrewGuide> = {
   'moka-pot': {
     method: 'moka-pot',
     title: 'Moka pot',
-    grind: 'moka-pot',
+    grind: 'ground',
     ratio: '≈16 g · fill the basket',
     water: 'Hot water to the valve',
     time: '4–5 min',
@@ -32,7 +33,7 @@ export const BREW_GUIDES: Record<BrewMethod, BrewGuide> = {
   filter: {
     method: 'filter',
     title: 'Filter / pour-over',
-    grind: 'filter',
+    grind: 'ground',
     ratio: '15 g · 250 ml',
     water: '93 °C, just off the boil',
     time: '3 min',
@@ -41,7 +42,7 @@ export const BREW_GUIDES: Record<BrewMethod, BrewGuide> = {
   'french-press': {
     method: 'french-press',
     title: 'French press',
-    grind: 'french-press',
+    grind: 'ground',
     ratio: '30 g · 500 ml',
     water: '94 °C',
     time: '4 min',
@@ -50,7 +51,7 @@ export const BREW_GUIDES: Record<BrewMethod, BrewGuide> = {
   'milk-drinks': {
     method: 'milk-drinks',
     title: 'With milk',
-    grind: 'moka-pot',
+    grind: 'ground',
     ratio: '1 shot · 150 ml milk',
     water: 'Espresso or moka pot',
     time: '5 min',

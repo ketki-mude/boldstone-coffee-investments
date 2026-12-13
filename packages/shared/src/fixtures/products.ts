@@ -1,41 +1,43 @@
-import { money } from '../money';
+import { dollars } from '../money';
 import type { Product } from '../types';
 
 /**
- * PLACEHOLDER RANGE — the final coffees are still being chosen by the team
- * (PM, Patrick and Moses). Every item here has isSample: true and can be edited
- * or replaced in the back office.
+ * Legacy Coffee Estate is the first real coffee (from the manager's review, Dec 2026).
+ * Its taste notes, roast level and altitude are still to come from Patrick.
+ *
+ * PLACEHOLDER: all AUD prices, and the other three coffees (isSample: true), until
+ * Moses, Patrick and PM decide the blends and prices.
  */
 export const products: Product[] = [
   {
     id: 'prd_kyenjojo_estate',
-    slug: 'kyenjojo-estate',
-    name: 'Kyenjojo Estate',
-    tagline: 'Fine Robusta from our own shade-grown estate',
+    slug: 'legacy-coffee-estate',
+    name: 'Legacy Coffee Estate',
+    tagline: 'Single-estate Robusta from Butiiti, Kyenjojo',
     description:
-      'Grown on the Boldstone estate in Kyenjojo, under Albizia and Cordia shade trees. The cherries are dried whole on raised beds, which gives a heavy, sweet cup with none of the harshness people expect from Robusta.',
+      'Grown by Muhereza Patrick and his family on the Legacy Coffee Farm in Butiiti, Kyenjojo. The cherries are hand-picked when they are red and dried whole in the cherry, then roasted in Melbourne.',
     species: ['robusta'],
     process: 'natural',
+    // PLACEHOLDER until Patrick confirms the roast and taste.
     roastLevel: 'medium',
     regionId: 'kyenjojo',
-    farmId: 'kyenjojo-estate',
+    farmId: 'legacy-coffee-estate',
     lotCode: 'BSL-26-KYE-01',
-    varieties: ['Nganda', 'KR7'],
-    altitudeM: [1280, 1360],
-    tastingNotes: ['Dark chocolate', 'Roasted peanut', 'Molasses'],
-    profile: { acidity: 2, body: 5, sweetness: 4, intensity: 4 },
-    bestFor: ['espresso', 'moka-pot', 'milk-drinks'],
-    grinds: ['whole-bean', 'espresso', 'moka-pot', 'filter', 'french-press'],
+    varieties: [],
+    tastingNotes: [],
+    profile: { acidity: 2, body: 5, sweetness: 3, intensity: 4 },
+    bestFor: ['espresso', 'milk-drinks', 'moka-pot'],
+    grinds: ['whole-bean', 'ground'],
     variants: [
-      { sku: 'BS-KYE-250', weightGrams: 250, price: money(13000), stock: 40 },
-      { sku: 'BS-KYE-500', weightGrams: 500, price: money(24000), stock: 22 },
-      { sku: 'BS-KYE-1000', weightGrams: 1000, price: money(44000), stock: 8 },
+      { sku: 'BS-KYE-250', weightGrams: 250, price: dollars(18), stock: 40 },
+      { sku: 'BS-KYE-500', weightGrams: 500, price: dollars(32), stock: 22 },
+      { sku: 'BS-KYE-1000', weightGrams: 1000, price: dollars(58), stock: 8 },
     ],
     subscriptionDiscountPct: 10,
     label: { base: '#14453A', ink: '#F4EEE3', accent: '#E0A43A' },
     sampleTraceCode: 'BSK-2611-0142',
     badges: ['Single estate'],
-    isSample: true,
+    isSample: false,
   },
   {
     id: 'prd_rwenzori_natural',
@@ -48,22 +50,20 @@ export const products: Product[] = [
     process: 'natural',
     roastLevel: 'light',
     regionId: 'rwenzori',
-    farmId: 'rwenzori-growers',
     lotCode: 'BSL-26-RWZ-03',
     varieties: ['SL14', 'SL28', 'Nyasaland'],
     altitudeM: [1700, 2200],
     tastingNotes: ['Red berry', 'Cocoa nib', 'Panela'],
     profile: { acidity: 4, body: 3, sweetness: 4, intensity: 2 },
     bestFor: ['filter', 'french-press'],
-    grinds: ['whole-bean', 'filter', 'french-press', 'moka-pot', 'espresso'],
+    grinds: ['whole-bean', 'ground'],
     variants: [
-      { sku: 'BS-RWZ-250', weightGrams: 250, price: money(16000), stock: 18 },
-      { sku: 'BS-RWZ-500', weightGrams: 500, price: money(30000), stock: 5 },
-      { sku: 'BS-RWZ-1000', weightGrams: 1000, price: money(56000), stock: 0 },
+      { sku: 'BS-RWZ-250', weightGrams: 250, price: dollars(22), stock: 18 },
+      { sku: 'BS-RWZ-500', weightGrams: 500, price: dollars(40), stock: 5 },
+      { sku: 'BS-RWZ-1000', weightGrams: 1000, price: dollars(72), stock: 0 },
     ],
     subscriptionDiscountPct: 10,
     label: { base: '#EFE4D2', ink: '#6E2216', accent: '#B5402E' },
-    sampleTraceCode: 'BSR-2611-0057',
     badges: ['Limited lot'],
     isSample: true,
   },
@@ -87,11 +87,11 @@ export const products: Product[] = [
     tastingNotes: ['Milk chocolate', 'Toffee', 'Toasted hazelnut'],
     profile: { acidity: 2, body: 4, sweetness: 4, intensity: 3 },
     bestFor: ['espresso', 'milk-drinks', 'moka-pot'],
-    grinds: ['whole-bean', 'espresso', 'moka-pot', 'filter', 'french-press'],
+    grinds: ['whole-bean', 'ground'],
     variants: [
-      { sku: 'BS-TOR-250', weightGrams: 250, price: money(12000), stock: 60 },
-      { sku: 'BS-TOR-500', weightGrams: 500, price: money(22000), stock: 35 },
-      { sku: 'BS-TOR-1000', weightGrams: 1000, price: money(40000), stock: 14 },
+      { sku: 'BS-TOR-250', weightGrams: 250, price: dollars(17), stock: 60 },
+      { sku: 'BS-TOR-500', weightGrams: 500, price: dollars(30), stock: 35 },
+      { sku: 'BS-TOR-1000', weightGrams: 1000, price: dollars(54), stock: 14 },
     ],
     subscriptionDiscountPct: 10,
     label: { base: '#A8392A', ink: '#F7EFE3', accent: '#161C19' },
@@ -113,17 +113,16 @@ export const products: Product[] = [
     process: 'natural',
     roastLevel: 'dark',
     regionId: 'kabarole',
-    farmId: 'tooro-smallholders',
     varieties: ['Nganda', 'Erecta', 'SL14'],
     altitudeM: [1250, 1700],
     tastingNotes: ['Bittersweet cocoa', 'Black treacle', 'Smoke'],
     profile: { acidity: 1, body: 5, sweetness: 2, intensity: 5 },
     bestFor: ['french-press', 'moka-pot', 'milk-drinks'],
-    grinds: ['whole-bean', 'french-press', 'moka-pot', 'espresso', 'filter'],
+    grinds: ['whole-bean', 'ground'],
     variants: [
-      { sku: 'BS-FPD-250', weightGrams: 250, price: money(12000), stock: 34 },
-      { sku: 'BS-FPD-500', weightGrams: 500, price: money(22000), stock: 20 },
-      { sku: 'BS-FPD-1000', weightGrams: 1000, price: money(40000), stock: 3 },
+      { sku: 'BS-FPD-250', weightGrams: 250, price: dollars(17), stock: 34 },
+      { sku: 'BS-FPD-500', weightGrams: 500, price: dollars(30), stock: 20 },
+      { sku: 'BS-FPD-1000', weightGrams: 1000, price: dollars(54), stock: 3 },
     ],
     subscriptionDiscountPct: 10,
     label: { base: '#161C19', ink: '#ECE3D3', accent: '#1E8A70' },

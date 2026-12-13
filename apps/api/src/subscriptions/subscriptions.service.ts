@@ -185,6 +185,10 @@ export class SubscriptionsService {
             totalAmount: totals.total.amount,
             paymentMethod: sub.paymentMethod,
             deliveryZone: sub.deliveryZone,
+            deliveryLine1: sub.deliveryLine1,
+            deliverySuburb: sub.deliverySuburb,
+            deliveryState: sub.deliveryState,
+            deliveryPostcode: sub.deliveryPostcode,
             deliveryDistrict: sub.deliveryDistrict,
             deliveryArea: sub.deliveryArea,
             deliveryDirections: sub.deliveryDirections,
@@ -229,7 +233,13 @@ export class SubscriptionsService {
           total: totals.total,
           method: fromDb<PaymentMethod>(sub.paymentMethod),
           frequency: fromDb<SubscriptionFrequency>(sub.frequency),
-          customer: { fullName: sub.customer.fullName, email: sub.customer.email, phone: sub.customer.phone },
+          customer: {
+            fullName: sub.customer.fullName,
+            email: sub.customer.email,
+            phone: sub.customer.phone,
+            providerCustomerId: sub.customer.stripeCustomerId,
+          },
+          savedMethodToken: sub.savedPaymentMethodId,
         };
       },
       { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted, timeout: 15_000 },
@@ -254,7 +264,7 @@ export class SubscriptionsService {
     };
     try {
       const intent = await this.provider.chargeSavedMethod(
-        { subscriptionId, frequency: placed.frequency, method: placed.method },
+        { subscriptionId, frequency: placed.frequency, method: placed.method, savedMethodToken: placed.savedMethodToken },
         orderCtx,
       );
       await this.payments.recordIntent(placed.orderId, placed.method, placed.total, intent, actor);

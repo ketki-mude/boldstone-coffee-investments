@@ -2,19 +2,20 @@ import type { Metadata } from 'next';
 import { company } from '@boldstone/shared';
 import { IconCheck } from '@/components/icons';
 import { WholesaleForm } from '@/components/wholesale-form';
+import { telHref } from '@/lib/format';
 
 export const metadata: Metadata = {
   title: 'Wholesale coffee for cafés, hotels and offices',
   description:
-    'Apply for a Boldstone wholesale account: roasted Ugandan coffee at wholesale prices from 5 kg a month, roasted every week in Fort Portal and delivered across Uganda.',
+    'Apply for a Boldstone wholesale account: Ugandan coffee at wholesale prices from 5 kg a month, roasted every week in Melbourne and delivered across Australia.',
 };
 
-const POINTS = ['Wholesale prices from 5 kg a month', 'Roasted every week in Fort Portal', 'Delivered across Uganda', 'Pay by invoice'];
+const POINTS = ['Wholesale prices from 5 kg a month', 'Roasted every week in Melbourne', 'Delivered across Australia', 'Pay by invoice'];
 
 const STEPS = [
   { t: 'Apply', d: 'Takes two minutes. Free, no contract.' },
   { t: 'We call you', d: 'Within 2 working days, to agree your prices and a delivery day.' },
-  { t: 'Order', d: 'By phone, WhatsApp or online — whatever suits you.' },
+  { t: 'Order', d: 'By phone, email or online – whatever suits you.' },
 ];
 
 export default function WholesalePage() {
@@ -48,8 +49,8 @@ export default function WholesalePage() {
 
         <p className="mt-8 text-sm text-ink-3">
           Rather talk now? Call{' '}
-          <a href={`tel:${phone.replace(/\s/g, '')}`} className="font-medium text-ink underline underline-offset-2">
-            {phone}
+          <a href={telHref(phone.number)} className="font-medium text-ink underline underline-offset-2">
+            {phone.number}
           </a>
           .
         </p>
